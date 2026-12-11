@@ -13,8 +13,7 @@ finance-dashboard/
 ├── requirements.txt        # Dependencias Python
 ├── generate_dashboard.py   # Script principal
 └── output/                 # Generado automáticamente
-    ├── dashboard.html
-    └── history.json
+    └── dashboard.html
 ```
 
 ## Setup
@@ -59,12 +58,17 @@ python generate_dashboard.py
 
 Lee el Finance Tracker 2027. Los importes salen de la fórmula `EUR Amount` de Transactions (Local Amount / FX Rate), sin consultar APIs de tipos de cambio.
 
-## Tipos de transacción soportados
+## Qué calcula
 
-| Type | Efecto |
+| Métrica | Cómo |
 |---|---|
-| `Income` | Suma a Income |
-| `Expense` | Suma a Expenses |
-| `Invest` | Suma a Savings (no afecta Net Worth directamente) |
-| `Transfer In / Out` | Neutral — no afecta Income/Expenses |
-| `Profits` | Solo afecta Net Worth (revalorización de activos) |
+| Income | Transacciones `Income` del mes (EUR Amount) |
+| Expenses | Transacciones `Expense` del mes, agrupadas por Budget (las que no tienen budget salen como "Unbudgeted") |
+| Saved | `Invest` + `Transfer Out` vinculadas a un budget de ahorro |
+| Savings rate | Saved ÷ Income (objetivo 30%) |
+| Plan | Expected Income, Allocated y Unassigned de la DB Months |
+| Saldos | Initial Balance + Account In − Account Out, en la moneda de cada cuenta, convertidos a EUR al tipo de hoy |
+| Liquid net worth | Bank, Cash, Savings, Investment (incluye Quirion - Pension), Credit Card y Klarna |
+| Total net worth | Liquid + Deposit Flat + a2censo + préstamos (Colfuturo) + pensiones estatales (cuentas con Type "Government Pension") |
+
+La clasificación líquido/total se ajusta en `ACCOUNT_OVERRIDES` y `TOTAL_ONLY_TYPES` dentro de `generate_dashboard.py`.
