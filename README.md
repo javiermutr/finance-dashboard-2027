@@ -64,7 +64,7 @@ Lee el Finance Tracker 2027. Los importes salen de la fórmula `EUR Amount` de T
 |---|---|
 | Income | Transacciones `Income` del mes (EUR Amount) |
 | Expenses | Transacciones `Expense` del mes, agrupadas por Budget (las que no tienen budget salen como "Unbudgeted") |
-| Saved | `Invest` + `Transfer Out` vinculadas a un budget de ahorro |
+| Saved | Transacciones `Savings` + `Invest` (el `Transfer In` correspondiente no cuenta como ingreso) |
 | Savings rate | Saved ÷ Income (objetivo 30%) |
 | Plan | Expected Income, Allocated y Unassigned de la DB Months |
 | Saldos | Initial Balance + Account In − Account Out, en la moneda de cada cuenta, convertidos a EUR al tipo de hoy |

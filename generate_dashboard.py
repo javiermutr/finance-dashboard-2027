@@ -335,7 +335,8 @@ def fetch_fx_today(currencies: set[str], txs: list[dict]) -> tuple[dict[str, flo
 
 # ── Readers ───────────────────────────────────────────────────────────────────
 IN_TYPES  = {"Income", "Transfer In", "Profits"}
-OUT_TYPES = {"Expense", "Transfer Out", "Invest"}
+OUT_TYPES = {"Expense", "Transfer Out", "Invest", "Savings"}
+SAVED_TYPES = ("Savings", "Invest")  # money set aside; the matching Transfer In is not income
 
 def read_accounts() -> dict[str, dict]:
     out = {}
@@ -434,7 +435,7 @@ def clean_name(name: str) -> str:
     return name.strip()
 
 def is_savings_budget(b: dict, linked: list[dict]) -> bool:
-    if any(t["type"] in ("Transfer Out", "Invest") for t in linked):
+    if any(t["type"] in SAVED_TYPES for t in linked):
         return True
     text = f"{b['name']} {b['category']}".lower()
     return "saving" in text or "invest" in text
@@ -477,8 +478,7 @@ def month_summary(abbr: str, year: int, txs: list[dict], budgets: list[dict],
     expenses = tot({"Expense"})
     invest = tot({"Invest"})
     profits = tot({"Profits"})
-    saved_transfers = round(sum(t["eur"] for t in mtx if t["type"] == "Transfer Out" and t["budget"]), 2)
-    savings = round(invest + saved_transfers, 2)
+    savings = round(invest + tot({"Savings"}), 2)
 
     mb = [b for b in budgets if b["month"].lower() == abbr.lower() and b["year"] == year]
     by_budget: dict[str, list[dict]] = {}
@@ -487,7 +487,7 @@ def month_summary(abbr: str, year: int, txs: list[dict], budgets: list[dict],
             by_budget.setdefault(t["budget"], []).append(t)
 
     def row(name, limit, linked, kind):
-        counted = [t for t in linked if t["type"] in (("Expense",) if kind == "expense" else ("Transfer Out", "Invest"))]
+        counted = [t for t in linked if t["type"] in (("Expense",) if kind == "expense" else SAVED_TYPES)]
         return {
             "cat": name, "l": round(limit, 2), "s": round(sum(t["eur"] for t in counted), 2),
             "tx": sorted([{"n": t["name"], "a": round(t["eur"], 2), "d": t["date"]} for t in counted],
