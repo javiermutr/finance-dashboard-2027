@@ -21,9 +21,10 @@ except ImportError:
  
 # ── Config ────────────────────────────────────────────────────────────────────
 NOTION_TOKEN      = os.environ["NOTION_TOKEN"]
-BUDGETS_DB        = "39d6673d-a868-4521-9acd-5e5543f4d705"
-ACCOUNTS_DB       = "0f4234a1-4ebd-46c2-9ea7-4b2a990b19f7"
-TRANSACTIONS_DB   = "e476092b-7600-4ff5-9a9e-8b97199fa096"
+# Finance Tracker 2027 (database IDs, not data source IDs)
+BUDGETS_DB        = "c31f97c2-93ca-83c3-9df3-01f6175acff1"
+ACCOUNTS_DB       = "387f97c2-93ca-82a4-bdcb-81c1792ecc4f"
+TRANSACTIONS_DB   = "bb1f97c2-93ca-8346-9b7c-013d499aa7d9"
 HEADERS         = {
     "Authorization": f"Bearer {NOTION_TOKEN}",
     "Notion-Version": "2022-06-28",
@@ -204,10 +205,32 @@ def get_page_props(page_id: str) -> dict:
     return _page_cache[page_id]
  
 def get_num(props: dict, key: str) -> float:
+    """Reads a number, a numeric formula, or a numeric rollup."""
+    v = get_num_or_none(props, key)
+    return v if v is not None else 0.0
+
+def get_num_or_none(props: dict, key: str) -> Optional[float]:
     v = props.get(key, {})
-    if v.get("type") == "number":
-        return v.get("number") or 0.0
-    return 0.0
+    t = v.get("type")
+    if t == "number":
+        return v.get("number")
+    if t == "formula":
+        f = v.get("formula") or {}
+        return f.get("number") if f.get("type") == "number" else None
+    if t == "rollup":
+        r = v.get("rollup") or {}
+        return r.get("number") if r.get("type") == "number" else None
+    return None
+
+def get_rollup_select(props: dict, key: str) -> str:
+    """First select name from a rollup (e.g. Transactions.Currency from Account)."""
+    v = props.get(key, {})
+    if v.get("type") != "rollup":
+        return ""
+    for item in (v.get("rollup") or {}).get("array", []) or []:
+        if item.get("type") == "select" and item.get("select"):
+            return item["select"].get("name", "")
+    return ""
  
 def get_relations(props: dict, key: str) -> list[str]:
     v = props.get(key, {})
@@ -260,33 +283,35 @@ def to_eur(amount: float, currency: str, tx_date: str) -> float:
 def read_transaction(tx_id: str) -> dict:
     """Returns {amount_eur, type, date, name, currency}"""
     props = get_page_props(tx_id)
-    raw_amount = get_num(props, "Amount")
-    tx_date_prop = props.get("date:Date:start") or props.get("Date", {})
-    # Handle different date formats from Notion API
-    if isinstance(tx_date_prop, str):
-        tx_date = tx_date_prop[:10]
-    elif isinstance(tx_date_prop, dict):
+    tx_date_prop = props.get("Date", {})
+    if isinstance(tx_date_prop, dict):
         d = tx_date_prop.get("date", {}) or {}
-        tx_date = (d.get("start") or "2026-06-01")[:10]
+        tx_date = (d.get("start") or "")[:10]
     else:
-        tx_date = "2026-06-01"
- 
-    # Currency: read from the linked Account, NOT from a "Currency" field on the
-    # transaction itself (Transactions DB has no real Currency select — it was
-    # silently defaulting to EUR for every transaction, which inflated COP/USD
-    # amounts massively, e.g. 25,541.92 COP being treated as 25,541.92 EUR).
-    account_ids = get_relations(props, "Account")
-    if account_ids:
-        currency = get_account_currency(account_ids[0])
-    else:
-        currency = "EUR"
-        print(f"  ⚠ Transaction {tx_id} has no linked Account — defaulting to EUR")
- 
+        tx_date = ""
+
     tx_type = get_select(props, "Type")
     name    = get_title(props)
-    amount_eur = to_eur(raw_amount, currency, tx_date)
-    if currency != "EUR":
-        print(f"    💱 FX: {raw_amount} {currency} -> €{amount_eur:.2f}  ({name}, {tx_date})")
+
+    # Currency is a rollup from the Account; fall back to reading the Account.
+    currency = get_rollup_select(props, "Currency")
+    if not currency:
+        account_ids = get_relations(props, "Account")
+        currency = get_account_currency(account_ids[0]) if account_ids else "EUR"
+
+    # 2027 tracker: "EUR Amount" is a Notion formula (Local Amount / FX Rate,
+    # equal to Local Amount for EUR accounts). Use it directly; recompute it
+    # only if the formula came back empty.
+    amount_eur = get_num_or_none(props, "EUR Amount")
+    if amount_eur is None:
+        local = get_num(props, "Local Amount")
+        fx    = get_num_or_none(props, "FX Rate")
+        if currency == "EUR" or not fx:
+            amount_eur = local
+            if currency != "EUR":
+                print(f"  ⚠ {name} ({tx_date}): {currency} transaction with no FX Rate — using Local Amount as EUR")
+        else:
+            amount_eur = local / fx
     return {"amount_eur": amount_eur, "type": tx_type, "date": tx_date, "name": name, "currency": currency}
  
 # ── Budget reader ──────────────────────────────────────────────────────────────
