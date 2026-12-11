@@ -18,7 +18,7 @@ jobs:
       - name: Checkout latest commit
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -42,5 +42,5 @@ jobs:
           git add output/dashboard.html
           git diff --staged --quiet && echo "No changes to commit" && exit 0
           git commit -m "chore: dashboard update $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git pull --rebase origin main
-          git push origin main
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin HEAD:"${{ github.ref_name }}"
