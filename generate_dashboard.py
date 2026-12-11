@@ -610,6 +610,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;
 .track{height:7px;background:var(--card2);border-radius:4px;overflow:hidden}
 .fill{height:100%;border-radius:4px}
 .sub{font-size:12px;color:var(--mute);margin-top:4px}
+.bhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.bhead h2{margin:0}#budSum{font-size:12px;color:var(--mute)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));column-gap:20px}
+.bgrid .row{margin:0;padding:7px 8px}
+.bgrid .rh{font-size:12.5px;margin-bottom:4px}.bgrid .sub{font-size:11.5px;margin-top:3px}
+.bgrid .rh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sec{font-size:12px;font-weight:650;margin:12px 0 6px;color:var(--mute)}
 .empty{font-size:13px;color:var(--mute);padding:20px 0;text-align:center;font-style:italic}
 .plan{display:grid;gap:10px}
@@ -631,8 +637,6 @@ tr.grp td{color:var(--mute);font-weight:650;padding-top:12px}
 .tx{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
 .tx span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{font-size:12px;color:var(--mute);margin-top:10px}
-.wide{grid-column:span 2}
-@media(max-width:800px){.wide{grid-column:auto}}
 @media(max-width:600px){.pl{grid-template-columns:110px 1fr 80px}}
 </style>
 </head>
@@ -659,16 +663,16 @@ tr.grp td{color:var(--mute);font-weight:650;padding-top:12px}
       <div class="chart"><canvas id="cfChart"></canvas></div></div>
   </div>
 
-  <div class="grid g3">
-    <div class="card"><h2 id="budTitle">Budgets</h2><div id="budgets"></div></div>
-    <div class="card"><h2>Savings goals</h2><div id="goals"></div></div>
-    <div class="card"><h2>Monthly plan (zero-based)</h2><div id="plan"></div></div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="bhead"><h2 id="budTitle">Budgets</h2><span id="budSum"></span></div>
+    <div class="bgrid" id="budgets"></div>
   </div>
 
   <div class="grid g3">
-    <div class="card wide"><h2>Accounts today</h2><div class="scroll" id="accounts"></div></div>
-    <div class="card"><h2>Where your money is (by currency)</h2><div id="fx"></div>
-      <h2 style="margin-top:18px">Spending by category</h2><div class="chart" style="height:220px"><canvas id="donut"></canvas></div></div>
+    <div class="card"><h2>Savings goals</h2><div id="goals"></div></div>
+    <div class="card"><h2>Monthly plan (zero-based)</h2><div id="plan"></div></div>
+    <div class="card"><h2>Spending by category</h2><div class="chart" style="height:220px"><canvas id="donut"></canvas></div>
+      <h2 style="margin-top:18px">Where your money is (by currency)</h2><div id="fx"></div></div>
   </div>
 </div>
 
@@ -743,16 +747,11 @@ function plan(m) {
 }
 
 function accounts() {
-  const A = D.accounts; let h = '<table><thead><tr><th>Account</th><th>Cur.</th><th class="n">Balance</th><th class="n">EUR</th><th>Counts in</th></tr></thead><tbody>', g = '';
-  for (const a of A) {
-    if (a.t !== g) { g = a.t; h += `<tr class="grp"><td colspan="5">${esc(g)}</td></tr>`; }
-    h += `<tr><td>${esc(a.n)}</td><td>${esc(a.c)}</td><td class="n">${a.b.toLocaleString('de-DE', {maximumFractionDigits:2})}</td><td class="n">${eur(a.e, 2)}</td><td><span class="tag ${a.q}">${a.q === 'liquid' ? 'liquid + total' : 'total only'}</span></td></tr>`;
-  }
-  $('accounts').innerHTML = h + '</tbody></table><div class="note">' + esc(D.fx_note) + '</div>';
+  const A = D.accounts;
   const by = {}; for (const a of A) if (a.e != null && a.e > 0) by[a.c] = (by[a.c] || 0) + a.e;
   const tot = Object.values(by).reduce((s, v) => s + v, 0);
   const list = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  $('fx').innerHTML = list.length ? list.map(([c, v], i) => `<div class="pl"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${v / tot * 100}%;background:${COLORS[(i + 5) % COLORS.length]}"></div></div><span>${pct(v / tot * 100)}</span></div>`).join('') + '<div class="note">Share of positive balances, in EUR.</div>' : '<div class="empty">No positive balances yet.</div>';
+  $('fx').innerHTML = list.length ? list.map(([c, v], i) => `<div class="pl"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${v / tot * 100}%;background:${COLORS[(i + 5) % COLORS.length]}"></div></div><span>${pct(v / tot * 100)}</span></div>`).join('') + '<div class="note">Share of positive balances, in EUR. ' + esc(D.fx_note) + '</div>' : '<div class="empty">No positive balances yet.</div>';
 }
 
 let donut;
@@ -761,6 +760,9 @@ function render() {
   $('mLabel').textContent = `${m.abbr} ${m.year}`;
   $('prev').disabled = idx === 0; $('next').disabled = idx === M.length - 1;
   $('budTitle').textContent = `Budgets — ${m.abbr} ${m.year}`;
+  const bl = m.budgets.filter(b => b.l > 0), nOver = bl.filter(b => b.s > b.l * 1.001).length;
+  const left = bl.reduce((s, b) => s + b.l, 0) - bl.reduce((s, b) => s + b.s, 0);
+  $('budSum').innerHTML = `${m.budgets.length} budgets · ${nOver ? `<span class="down">${nOver} over</span>` : 'none over'} · ${eur(left)} ${left >= 0 ? 'left in total' : 'over in total'}`;
   kpis(m, p); bars(m.budgets, $('budgets'), 'bud'); bars(m.savings_goals, $('goals'), 'goal'); plan(m);
   const over = m.budgets.filter(b => b.l > 0 && b.s > b.l);
   $('alert').classList.toggle('on', over.length > 0);
@@ -861,8 +863,7 @@ def main():
         "months": months,
         "accounts": accounts_snapshot(accounts, bal_now, fx),
         "gov_pension_note": gov_note,
-        "fx_note": f"Balances = Initial Balance + Account In − Account Out. Converted at today's rates ({rates_txt or 'EUR only'}; {fx_source})."
-                   " Net worth history uses today's rates for every month.",
+        "fx_note": f"Net worth = Initial Balance + Account In − Account Out per account, converted at today's rates ({rates_txt or 'EUR only'}; {fx_source}).",
     }
 
     OUTPUT_DIR.mkdir(exist_ok=True)
