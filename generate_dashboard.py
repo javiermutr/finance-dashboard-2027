@@ -404,6 +404,7 @@ def read_budgets(categories: dict[str, dict]) -> list[dict]:
             "id": p["id"], "name": get_title(props), "limit": get_num(props, "Limit"),
             "month": month, "year": int(year),
             "category": cat.get("name", ""), "category_type": cat.get("type", ""),
+            "period": (get_relations(props, "Period") or [None])[0],
         })
     return out
 
@@ -413,11 +414,13 @@ def read_months() -> dict[str, dict]:
         for p in query_all(MONTHS_DB):
             props = p["properties"]
             name = get_title(props).strip()
-            out[name.lower()] = {
+            row = {
                 "expected": get_num_or_none(props, "Expected Income"),
                 "allocated": get_num_or_none(props, "Allocated"),
                 "unassigned": get_num_or_none(props, "Unassigned"),
             }
+            out[name.lower()] = row
+            out[p["id"]] = row
     except Exception as e:
         print(f"  ⚠ Could not read Months (is the integration connected?): {e}")
     return out
@@ -510,7 +513,10 @@ def month_summary(abbr: str, year: int, txs: list[dict], budgets: list[dict],
     if unbudgeted:
         exp_rows.append(row("Unbudgeted", 0, unbudgeted, "expense"))
 
-    plan = months_plan.get(f"{abbr} {year}".lower(), {})
+    # Month row: the one the month's budgets link to (Period), else by title
+    period_ids = [b["period"] for b in mb if b.get("period")]
+    plan = next((months_plan[i] for i in period_ids if i in months_plan), None) \
+        or months_plan.get(f"{abbr} {year}".lower(), {})
     allocated = plan.get("allocated")
     if allocated is None:
         allocated = round(sum(b["limit"] for b in mb if b["category_type"] != "Income"), 2)
@@ -540,7 +546,7 @@ def discover_periods(budgets: list[dict], txs: list[dict], months_plan: dict) ->
             y, m = int(t["date"][:4]), int(t["date"][5:7])
             periods.add((MONTH_ABBR[m], y))
     for key in months_plan:
-        parts = key.split()
+        parts = key.split()[-2:]
         if len(parts) == 2 and parts[0] in _ABBR_TO_NUM and parts[1].isdigit():
             periods.add((MONTH_ABBR[_ABBR_TO_NUM[parts[0]]], int(parts[1])))
     return sorted(periods, key=lambda p: (p[1], _ABBR_TO_NUM[p[0].lower()]))
@@ -827,7 +833,7 @@ def main():
     budgets = read_budgets(categories)
     months_plan = read_months()
     print(f"   {len(accounts)} accounts, {len(txs)} transactions, {len(budgets)} budgets, "
-          f"{len(categories)} categories, {len(months_plan)} month plans")
+          f"{len(categories)} categories, {len({id(v) for v in months_plan.values()})} month plans")
 
     fx, fx_source = fetch_fx_today({a["currency"] for a in accounts.values()}, txs)
     print(f"💱 FX (units per EUR, {fx_source}): {fx}")
