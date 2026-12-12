@@ -4,434 +4,242 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Finance Dashboard</title>
+<meta name="claude:search" content="A dark personal finance dashboard with liquid and total net worth, monthly income, expenses and savings rate, budget progress bars, savings goals, the monthly zero-based plan, and balances by account and currency.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0;}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;background:#0D1B2A;color:#E8EDF2;padding:20px;}
-  .dash{max-width:980px;margin:0 auto;}
- 
-  /* ── Top bar ── */
-  .top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:10px;}
-  .top-bar h1{font-size:18px;font-weight:600;}
-  .notion-badge{font-size:10px;background:#1a3d2e;color:#1D9E75;padding:2px 8px;border-radius:20px;font-weight:700;margin-left:8px;}
-  .updated-badge{font-size:10px;color:#8899AA;margin-left:6px;}
-  .month-nav{display:flex;align-items:center;gap:8px;}
-  .month-nav button{background:#1a2a3a;border:0.5px solid #2a3a4a;border-radius:8px;padding:4px 12px;cursor:pointer;color:#E8EDF2;font-size:13px;}
-  .month-nav button:hover:not(:disabled){background:#2a3a4a;}
-  .month-nav button:disabled{opacity:0.35;cursor:not-allowed;}
-  .month-label{font-size:14px;font-weight:600;min-width:100px;text-align:center;}
-  .month-pos{font-size:10px;color:#8899AA;min-width:32px;text-align:center;}
- 
-  /* ── Alert banner ── */
-  .alert-banner{display:none;background:#1a0a0a;border:0.5px solid #D85A30;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:12px;color:#D85A30;font-weight:500;}
-  .alert-banner.visible{display:block;}
- 
-  /* ── KPI grid ── */
-  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem;}
-  .kpi{background:#142030;border-radius:12px;padding:16px;border-left:3px solid transparent;}
-  .kpi.profits  {border-left-color:#534AB7;}
-  .kpi.income   {border-left-color:#1D9E75;}
-  .kpi.expenses {border-left-color:#D85A30;}
-  .kpi.savings  {border-left-color:#BA7517;}
-  .kpi-label{font-size:10px;color:#8899AA;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;}
-  .kpi-value{font-size:24px;font-weight:700;}
-  .kpi-sub{font-size:11px;color:#8899AA;margin-top:3px;}
-  .kpi-trend{font-size:11px;margin-top:4px;font-weight:600;}
-  .kpi-badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;margin-top:5px;font-weight:500;}
-  .badge-up  {background:#0f2a1e;color:#1D9E75;}
-  .badge-down{background:#2a1010;color:#D85A30;}
-  .badge-warn{background:#2a1e08;color:#BA7517;}
-  .badge-ok  {background:#1a1830;color:#8B83FF;}
-  .trend-up  {color:#1D9E75;}
-  .trend-down{color:#D85A30;}
-  .trend-flat{color:#8899AA;}
- 
-  /* ── Charts ── */
-  .charts-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
-  .chart-card{background:#0f1e2d;border:0.5px solid #1e2e3e;border-radius:12px;padding:16px;margin-bottom:12px;}
-  .chart-title{font-size:11px;font-weight:600;color:#8899AA;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.05em;}
-  .legend-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:12px;color:#8899AA;}
-  .legend-dot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px;}
- 
-  /* ── Savings Rate semi-donut gauge ── */
-  .gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px;}
-  .gauge-svg-wrap{position:relative;width:200px;height:110px;}
-  .gauge-svg-wrap svg{width:200px;height:110px;}
-  .gauge-center-text{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);text-align:center;}
-  .gauge-big{font-size:28px;font-weight:700;line-height:1;}
-  .gauge-small{font-size:11px;color:#8899AA;margin-top:2px;}
-  .gauge-labels-row{display:flex;justify-content:space-between;width:200px;font-size:10px;color:#8899AA;margin-top:4px;}
-  .gauge-goal-label{font-size:12px;color:#8899AA;margin-top:6px;}
- 
-  /* ── Expenses tabs ── */
-  .tabs-header{display:flex;margin-bottom:14px;border-bottom:0.5px solid #1e2e3e;}
-  .tab-btn{padding:7px 16px;font-size:12px;font-weight:600;cursor:pointer;background:none;border:none;border-bottom:2px solid transparent;color:#8899AA;margin-bottom:-1px;}
-  .tab-btn.active{color:#E8EDF2;border-bottom-color:#534AB7;}
-  .tab-pane{display:none;}
-  .tab-pane.active{display:block;}
-  .section-label{font-size:10px;text-transform:uppercase;letter-spacing:0.06em;margin:10px 0 8px;font-weight:600;}
- 
-  /* ── Budget rows ── */
-  .spend-item{margin-bottom:12px;cursor:pointer;padding:8px;margin:-8px -8px 4px -8px;border-radius:8px;transition:background 0.15s;}
-  .spend-item:hover{background:#142030;}
-  .spend-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;}
-  .spend-cat{font-size:12px;font-weight:600;}
-  .spend-amounts{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
-  .spend-used{font-size:13px;font-weight:700;}
-  .spend-budget{font-size:11px;color:#8899AA;}
-  .spend-track{width:100%;height:7px;background:#142030;border-radius:4px;overflow:hidden;}
-  .spend-fill{height:100%;border-radius:4px;}
-  .no-lim-row{margin-bottom:8px;display:flex;align-items:center;gap:8px;}
-  .no-lim-cat{font-size:12px;color:#8899AA;width:150px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .no-lim-track{flex:1;height:6px;background:#142030;border-radius:4px;}
-  .no-lim-amt{font-size:11px;color:#8899AA;width:60px;text-align:right;flex-shrink:0;}
- 
-  /* ── Distribution rows ── */
-  .dist-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;cursor:pointer;padding:6px 8px;margin-left:-8px;margin-right:-8px;border-radius:8px;transition:background 0.15s;}
-  .dist-row:hover{background:#142030;}
-  .dist-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
-  .dist-cat{font-size:12px;width:115px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .dist-track{flex:1;height:7px;background:#142030;border-radius:4px;overflow:hidden;}
-  .dist-fill{height:100%;border-radius:4px;}
-  .dist-pct{font-size:11px;color:#8899AA;width:34px;text-align:right;flex-shrink:0;}
-  .dist-inc{font-size:10px;color:#534AB7;width:38px;text-align:right;flex-shrink:0;}
-  .dist-amt{font-size:11px;color:#8899AA;width:56px;text-align:right;flex-shrink:0;}
- 
-  /* ── Modal ── */
-  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100;align-items:flex-start;justify-content:center;padding:8vh 16px;overflow-y:auto;}
-  .modal-overlay.open{display:flex;}
-  .modal-panel{background:#0f1e2d;border:0.5px solid #2a3a4a;border-radius:14px;padding:20px;width:100%;max-width:480px;max-height:76vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
-  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
-  .modal-title{font-size:15px;font-weight:700;}
-  .modal-close{background:#1a2a3a;border:none;color:#8899AA;width:26px;height:26px;border-radius:7px;cursor:pointer;font-size:13px;line-height:1;}
-  .modal-close:hover{background:#2a3a4a;color:#E8EDF2;}
-  .modal-sub{font-size:11px;color:#8899AA;margin-bottom:14px;}
-  .modal-tx-list{overflow-y:auto;}
-  .modal-tx-row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:0.5px solid #1e2e3e;gap:12px;}
-  .modal-tx-row:last-child{border-bottom:none;}
-  .modal-tx-name{font-size:12px;color:#E8EDF2;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .modal-tx-date{font-size:10px;color:#8899AA;flex-shrink:0;}
-  .modal-tx-amt{font-size:12px;font-weight:700;flex-shrink:0;min-width:64px;text-align:right;}
-  .modal-tx-empty{font-size:12px;color:#8899AA;text-align:center;padding:24px 0;font-style:italic;}
- 
-  .no-month-data{font-size:12px;color:#8899AA;text-align:center;padding:30px 0;font-style:italic;}
-  .placeholder-note{font-size:10px;color:#BA7517;}
-  @media(max-width:600px){.kpi-grid{grid-template-columns:1fr 1fr;}.charts-row{grid-template-columns:1fr;}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+:root{--bg:#0D1B2A;--card:#0f1e2d;--card2:#142030;--line:#1e2e3e;--ink:#E8EDF2;--mute:#8899AA;
+--green:#1D9E75;--red:#D85A30;--amber:#BA7517;--violet:#534AB7;--blue:#3B82C4}
+body{font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--ink);padding:clamp(12px,2vw,28px);overflow-x:clip}
+.dash{width:100%}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.top h1{font-size:20px;font-weight:650}
+.badge{font-size:11px;background:#1a3d2e;color:var(--green);padding:2px 8px;border-radius:20px;font-weight:700;margin-left:8px;vertical-align:middle}
+.upd{font-size:11px;color:var(--mute);margin-left:6px}
+.nav{display:flex;align-items:center;gap:8px}
+.nav button{background:#1a2a3a;border:1px solid #2a3a4a;border-radius:8px;width:44px;height:36px;cursor:pointer;color:var(--ink);font-size:16px}
+.nav button:disabled{opacity:.35;cursor:not-allowed}
+.nav button:focus-visible{outline:2px solid var(--violet)}
+#mLabel{font-size:15px;font-weight:650;min-width:96px;text-align:center}
+.alert{display:none;background:#1a0a0a;border:1px solid var(--red);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--red)}
+.alert.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card2);border-radius:12px;padding:16px;border-left:3px solid var(--line)}
+.kpi .l{font-size:12px;color:var(--mute);margin-bottom:6px}
+.kpi .v{font-size:clamp(22px,2.2vw,30px);font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--mute);margin-top:4px}
+.up{color:var(--green)}.down{color:var(--red)}.warn{color:var(--amber)}
+.grid{display:grid;gap:12px;margin-bottom:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:13px;font-weight:650;color:var(--mute);margin-bottom:12px}
+.chart{position:relative;height:240px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:8px;font-size:12px;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:-1px}
+.row{padding:8px;margin:0 -8px 4px;border-radius:8px;cursor:pointer}
+.row:hover,.row:focus-visible{background:var(--card2);outline:none}
+.rh{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:5px}
+.rh b{font-weight:650}
+.track{height:7px;background:var(--card2);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.sub{font-size:12px;color:var(--mute);margin-top:4px}
+.bhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.bhead h2{margin:0}#budSum{font-size:12px;color:var(--mute)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));column-gap:20px}
+.bgrid .row{margin:0;padding:7px 8px}
+.bgrid .rh{font-size:12.5px;margin-bottom:4px}.bgrid .sub{font-size:11.5px;margin-top:3px}
+.bgrid .rh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec{font-size:12px;font-weight:650;margin:12px 0 6px;color:var(--mute)}
+.empty{font-size:13px;color:var(--mute);padding:20px 0;text-align:center;font-style:italic}
+.plan{display:grid;gap:10px}
+.pl{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;font-size:13px}
+.pl span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mute);font-weight:600;text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:6px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right}
+tr.grp td{color:var(--mute);font-weight:650;padding-top:12px}
+.tag{font-size:11px;padding:1px 7px;border-radius:20px}
+.tag.liquid{background:#0f2a1e;color:var(--green)}.tag.total{background:#1a1830;color:#8B83FF}
+.scroll{overflow-x:auto}
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9;align-items:flex-start;justify-content:center;padding:8vh 16px;overflow-y:auto}
+.ov.open{display:flex}
+.panel{background:var(--card);border:1px solid #2a3a4a;border-radius:14px;padding:20px;width:100%;max-width:520px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ph button{background:#1a2a3a;border:0;color:var(--mute);width:36px;height:36px;border-radius:8px;cursor:pointer}
+.tx{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tx span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+@media(max-width:600px){.pl{grid-template-columns:110px 1fr 80px}}
 </style>
 </head>
 <body>
 <div class="dash">
- 
-  <div class="top-bar">
-    <h1>💰 Finance Dashboard<span class="notion-badge">● NOTION LIVE</span><span class="updated-badge">11 Dec 2026 12:18</span></h1>
-    <div class="month-nav">
-      <button id="btnPrev" onclick="changeMonth(-1)">‹</button>
-      <span class="month-label" id="monthLabel"></span>
-      <span class="month-pos" id="monthPos"></span>
-      <button id="btnNext" onclick="changeMonth(1)">›</button>
+  <div class="top">
+    <h1>Finance Dashboard<span class="badge">● NOTION LIVE</span><span class="upd" id="upd"></span></h1>
+    <div class="nav">
+      <button id="prev" aria-label="Previous month">‹</button>
+      <span id="mLabel"></span>
+      <button id="next" aria-label="Next month">›</button>
     </div>
   </div>
- 
-  <div class="alert-banner" id="alertBanner"></div>
- 
-  <div class="kpi-grid">
-    <div class="kpi profits">
-      <div class="kpi-label">Market Profits</div>
-      <div class="kpi-value" id="kpi-nw"></div>
-      <div class="kpi-sub">Revaluation this month</div>
-      <div class="kpi-trend" id="kpi-nw-trend"></div>
-    </div>
-    <div class="kpi income">
-      <div class="kpi-label">Income</div>
-      <div class="kpi-value" id="kpi-inc"></div>
-      <div class="kpi-sub">Salary + Other Income</div>
-      <div class="kpi-trend" id="kpi-inc-trend"></div>
-    </div>
-    <div class="kpi expenses">
-      <div class="kpi-label">Expenses</div>
-      <div class="kpi-value" id="kpi-exp"></div>
-      <div class="kpi-sub" id="kpi-exp-pct"></div>
-      <div class="kpi-trend" id="kpi-exp-trend"></div>
-    </div>
-    <div class="kpi savings">
-      <div class="kpi-label">Savings Rate</div>
-      <div class="kpi-value" id="kpi-sr"></div>
-      <div class="kpi-sub" id="kpi-sr-eur"></div>
-      <div class="kpi-badge" id="kpi-sr-badge"></div>
-    </div>
+  <div class="alert" id="alert"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid g2">
+    <div class="card"><h2>Net worth at month end</h2>
+      <div class="legend"><span><i class="dot" style="background:#1D9E75"></i>Liquid</span><span><i class="dot" style="background:#8B83FF"></i>Total</span></div>
+      <div class="chart"><canvas id="nwChart"></canvas></div></div>
+    <div class="card"><h2>Monthly cash flow</h2>
+      <div class="legend"><span><i class="dot" style="background:#1D9E75"></i>Income</span><span><i class="dot" style="background:#D85A30"></i>Expenses</span><span><i class="dot" style="background:#BA7517"></i>Saved</span></div>
+      <div class="chart"><canvas id="cfChart"></canvas></div></div>
   </div>
- 
-  <div class="charts-row">
-    <div class="chart-card" style="margin-bottom:0;">
-      <div class="chart-title">Net Worth — last 6 months</div>
-      <div style="position:relative;height:180px;"><canvas id="nwChart"></canvas></div>
-    </div>
-    <div class="chart-card" style="margin-bottom:0;">
-      <div class="chart-title">Monthly Cash Flow</div>
-      <div class="legend-row">
-        <span><span class="legend-dot" style="background:#1D9E75"></span>Income</span>
-        <span><span class="legend-dot" style="background:#D85A30"></span>Expenses</span>
-        <span><span class="legend-dot" style="background:#BA7517"></span>Savings</span>
-      </div>
-      <div style="position:relative;height:155px;"><canvas id="sumChart"></canvas></div>
-    </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="bhead"><h2 id="budTitle">Budgets</h2><span id="budSum"></span></div>
+    <div class="bgrid" id="budgets"></div>
   </div>
- 
-  <div class="chart-card">
-    <div class="chart-title">Monthly Margin (Income − Expenses) — last 6 months</div>
-    <div style="position:relative;height:170px;"><canvas id="incExpChart"></canvas></div>
-  </div>
- 
-  <div class="chart-card">
-    <div class="chart-title" style="margin-bottom:0;">Expenses — <span id="spendMonthLabel"></span></div>
-    <div class="tabs-header">
-      <button class="tab-btn active" onclick="switchTab('budget')" id="tab-b">Budget</button>
-      <button class="tab-btn" onclick="switchTab('dist')" id="tab-d">Distribution</button>
-    </div>
-    <div class="tab-pane active" id="pane-b"><div id="budgetList"></div></div>
-    <div class="tab-pane" id="pane-d">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;">
-        <div style="position:relative;height:240px;"><canvas id="donut"></canvas></div>
-        <div id="distList" style="padding-top:4px;"></div>
-      </div>
-    </div>
-  </div>
- 
-  <div class="chart-card">
-    <div class="chart-title">Savings Rate — target 30%</div>
-    <div class="gauge-wrap">
-      <div class="gauge-svg-wrap">
-        <svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
-          <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="#142030" stroke-width="16" stroke-linecap="round"/>
-          <path id="gaugeFill" d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="#1D9E75" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" style="transition:stroke-dashoffset 0.6s,stroke 0.4s;"/>
-          <line x1="100" y1="20" x2="100" y2="32" stroke="#BA7517" stroke-width="2" stroke-dasharray="3,2"/>
-          <text x="100" y="16" text-anchor="middle" fill="#BA7517" font-size="8" font-family="sans-serif">30%</text>
-        </svg>
-        <div class="gauge-center-text">
-          <div class="gauge-big" id="gauge-n"></div>
-          <div class="gauge-small" id="gauge-eur"></div>
-        </div>
-      </div>
-      <div class="gauge-labels-row"><span>0%</span><span>15%</span><span>30%</span><span>45%</span><span>60%+</span></div>
-      <div class="gauge-goal-label">Target: 30% monthly savings rate</div>
-    </div>
-  </div>
- 
-</div>
- 
-<div class="modal-overlay" id="txModalOverlay" onclick="closeTxModalOnOverlay(event)">
-  <div class="modal-panel">
-    <div class="modal-header">
-      <div class="modal-title" id="txModalTitle"></div>
-      <button class="modal-close" onclick="closeTxModal()">✕</button>
-    </div>
-    <div class="modal-sub" id="txModalSub"></div>
-    <div class="modal-tx-list" id="txModalList"></div>
+
+  <div class="grid g3">
+    <div class="card"><h2>Savings goals</h2><div id="goals"></div></div>
+    <div class="card"><h2>Monthly plan (zero-based)</h2><div id="plan"></div></div>
+    <div class="card"><h2>Spending by category</h2><div class="chart" style="height:220px"><canvas id="donut"></canvas></div>
+      <h2 style="margin-top:18px">Where your money is (by currency)</h2><div id="fx"></div></div>
   </div>
 </div>
- 
+
+<div class="ov" id="ov"><div class="panel" role="dialog" aria-modal="true">
+  <div class="ph"><b id="mT"></b><button id="mX" aria-label="Close">✕</button></div>
+  <div class="sub" id="mS"></div><div id="mL" style="margin-top:10px"></div>
+</div></div>
+
 <script>
-const MONTHS = [{"label": "June", "abbr": "Jun", "year": 2026, "income": 3670.7, "expenses": 2489.71, "total_expenses": 2489.71, "savings": 74.0, "savings_rate": 2.0, "margin": 1180.99, "net_worth": 4111.45, "profits": 2.0, "budgets": [{"cat": "Household", "s": 41.2, "l": 50, "p": false, "tx": [{"n": "dm", "a": 4.7, "d": "2026-06-25"}, {"n": "dm-drogerie", "a": 13, "d": "2026-06-20"}, {"n": "dm-drogerie", "a": 3, "d": "2026-06-18"}, {"n": "dm", "a": 4, "d": "2026-06-10"}, {"n": "dm", "a": 13.5, "d": "2026-06-05"}, {"n": "dm", "a": 3, "d": "2026-06-03"}]}, {"cat": "Clothing", "s": 66, "l": 1, "p": true, "tx": [{"n": "Reserved", "a": 54, "d": "2026-06-26"}, {"n": "Galeria", "a": 12, "d": "2026-06-26"}]}, {"cat": "Haircut", "s": 48, "l": 23, "p": false, "tx": [{"n": "Studio 15", "a": 25, "d": "2026-06-24"}, {"n": "Studio 15", "a": 23, "d": "2026-06-06"}]}, {"cat": "Groceries", "s": 288.53, "l": 220, "p": false, "tx": [{"n": "Netto Marken-Discount", "a": 6, "d": "2026-06-27"}, {"n": "REWE", "a": 2, "d": "2026-06-27"}, {"n": "REWE", "a": 14, "d": "2026-06-27"}, {"n": "REWE", "a": 38, "d": "2026-06-26"}, {"n": "REWE", "a": 3.28, "d": "2026-06-25"}, {"n": "Lidl", "a": 22.9, "d": "2026-06-25"}, {"n": "Bäckerei Zöttl", "a": 3, "d": "2026-06-24"}, {"n": "REWE", "a": 8, "d": "2026-06-22"}, {"n": "BackWerk", "a": 7, "d": "2026-06-21"}, {"n": "Siegel Backkultur", "a": 8, "d": "2026-06-21"}, {"n": "REWE", "a": 25, "d": "2026-06-20"}, {"n": "REWE", "a": 1.22, "d": "2026-06-19"}, {"n": "Aldi", "a": 8.42, "d": "2026-06-18"}, {"n": "Privat Bäckerei Wimmer", "a": 3, "d": "2026-06-17"}, {"n": "Groceries", "a": 37, "d": "2026-06-15"}, {"n": "Lidl sagt Danke", "a": 3, "d": "2026-06-08"}, {"n": "REWE", "a": 20.99, "d": "2026-06-05"}, {"n": "Hellofresh", "a": 60.51, "d": "2026-06-03"}, {"n": "REWE", "a": 9, "d": "2026-06-02"}, {"n": "REWE", "a": 8.21, "d": "2026-06-01"}]}, {"cat": "Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Rent", "a": 1000, "d": "2026-06-01"}]}, {"cat": "Others", "s": 311.29, "l": 60, "p": false, "tx": [{"n": "Ventilator", "a": 97.9, "d": "2026-06-25"}, {"n": "Ticket Mom Pitalito", "a": 158.04, "d": "2026-06-12"}, {"n": "eSim", "a": 7.99, "d": "2026-06-09"}, {"n": "Adjust", "a": 47.36, "d": "2026-06-06"}]}, {"cat": "Eat Out", "s": 382.75, "l": 180, "p": false, "tx": [{"n": "SumUp *Dinner for friend", "a": 12, "d": "2026-06-28"}, {"n": "ILFA", "a": 15.25, "d": "2026-06-27"}, {"n": "LeboQ", "a": 8, "d": "2026-06-27"}, {"n": "Best Döner & Falafel", "a": 11, "d": "2026-06-26"}, {"n": "Foodji", "a": 12, "d": "2026-06-25"}, {"n": "Klara Latranyi", "a": 5, "d": "2026-06-24"}, {"n": "Donner", "a": 8, "d": "2026-06-24"}, {"n": "Haxengrill", "a": 9, "d": "2026-06-23"}, {"n": "Burger King", "a": 15, "d": "2026-06-21"}, {"n": "Tacos", "a": 98.1, "d": "2026-06-19"}, {"n": "Eataly", "a": 4, "d": "2026-06-18"}, {"n": "FRIENDS OF STRANGERS", "a": 17, "d": "2026-06-17"}, {"n": "Klara Latranyi", "a": 5, "d": "2026-06-17"}, {"n": "Kebabo", "a": 7, "d": "2026-06-16"}, {"n": "SumUp *Cafe ORA", "a": 9, "d": "2026-06-13"}, {"n": "Klara Latranyi", "a": 4.6, "d": "2026-06-11"}, {"n": "Nils bar", "a": 25, "d": "2026-06-11"}, {"n": "Jalin Restaurant", "a": 41, "d": "2026-06-11"}, {"n": "Baeckerei Zoettl", "a": 3, "d": "2026-06-10"}, {"n": "Beer", "a": 12, "d": "2026-06-06"}, {"n": "LS RBSG Gastronomie", "a": 30, "d": "2026-06-06"}, {"n": "Pizza", "a": 8.6, "d": "2026-06-06"}, {"n": "Cafe Schreibwaren am Schl", "a": 12, "d": "2026-06-04"}, {"n": "Hoflinger 10058", "a": 2.7, "d": "2026-06-04"}, {"n": "Best Doner Falafel", "a": 8.5, "d": "2026-06-01"}]}, {"cat": "Other Insurance", "s": 65.3, "l": 66, "p": false, "tx": [{"n": "Dental Insurance", "a": 40.3, "d": "2026-06-02"}, {"n": "Insurance Mom", "a": 25, "d": "2026-06-01"}]}, {"cat": "Phone", "s": 0, "l": 40, "p": false, "tx": []}, {"cat": "Transportation", "s": 74.75, "l": 60, "p": false, "tx": [{"n": "Taxi", "a": 14.9, "d": "2026-06-29"}, {"n": "Deutschland ticket", "a": 59.85, "d": "2026-06-01"}]}, {"cat": "Dental Insurance", "s": 0, "l": 1, "p": false, "tx": []}, {"cat": "Pension", "s": 0, "l": 67, "p": false, "tx": []}, {"cat": "Entertainment & Leisure", "s": 0, "l": 80, "p": false, "tx": []}, {"cat": "Online Courses", "s": 0, "l": 1, "p": false, "tx": []}, {"cat": "Gifts Given", "s": 0, "l": 30, "p": false, "tx": []}, {"cat": "Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Subscriptions", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Utilities & Laundry", "s": 82.64, "l": 85, "p": false, "tx": [{"n": "Internet PYUR", "a": 33.99, "d": "2026-06-01"}, {"n": "Octopus", "a": 48.65, "d": "2026-06-01"}]}, {"cat": "Holidays", "s": 0, "l": 80, "p": false, "tx": []}, {"cat": "Medicine", "s": 70.25, "l": 30, "p": false, "tx": [{"n": "Dental Shop Apotheke", "a": 26, "d": "2026-06-09"}, {"n": "Therapy", "a": 44.25, "d": "2026-06-04"}]}, {"cat": "Fitness & Gym", "s": 59, "l": 50, "p": false, "tx": [{"n": "Gym", "a": 15, "d": "2026-06-22"}, {"n": "Gym", "a": 15, "d": "2026-06-17"}, {"n": "Gym", "a": 29, "d": "2026-06-09"}]}]}, {"label": "July", "abbr": "Jul", "year": 2026, "income": 3679.38, "expenses": 4527.52, "total_expenses": 4527.52, "savings": 1200.0, "savings_rate": 32.6, "margin": -848.14, "net_worth": 3263.31, "profits": 1.11, "budgets": [{"cat": "Adoption Cumbia", "s": 1793.73, "l": 500, "p": false, "tx": [{"n": "Amazon - drink fountain and food dispenser", "a": 171.94, "d": "2026-07-31"}, {"n": "Amazon", "a": 2.77, "d": "2026-07-31"}, {"n": "Kaufland Marketplace", "a": 333.65, "d": "2026-07-31"}, {"n": "Amazon - Catnet", "a": 0.0, "d": "2026-07-30"}, {"n": "Dyson", "a": 58.5, "d": "2026-07-29"}, {"n": "Amazon - Litter food and net", "a": 16.62, "d": "2026-07-29"}, {"n": "Amazon", "a": 4.49, "d": "2026-07-29"}, {"n": "Amazon - Balcony screen", "a": 49.58, "d": "2026-07-28"}, {"n": "SOS Población Felina - Adopción", "a": 95, "d": "2026-07-27"}, {"n": "Dyson", "a": 530.69, "d": "2026-07-27"}, {"n": "Amazon - returned ", "a": 12.99, "d": "2026-07-27"}, {"n": "Amazon - Various", "a": 280.84, "d": "2026-07-27"}, {"n": "LucyBalu", "a": 171, "d": "2026-07-26"}, {"n": "Vertbaudet", "a": 65.66, "d": "2026-07-25"}]}, {"cat": "Holidays", "s": 659.78, "l": 200, "p": false, "tx": [{"n": "Booking - Madrid", "a": 228.25, "d": "2026-07-31"}, {"n": "Opodo", "a": 134.53, "d": "2026-07-31"}, {"n": "Movelia", "a": 35, "d": "2026-07-31"}, {"n": "Opodo", "a": 185, "d": "2026-07-12"}, {"n": "MS* Funkerhostel", "a": 36, "d": "2026-07-12"}, {"n": "Hostelworld", "a": 1, "d": "2026-07-12"}, {"n": "Alsa", "a": 40, "d": "2026-07-12"}]}, {"cat": "Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Medicine", "s": 0, "l": 25, "p": false, "tx": []}, {"cat": "Groceries", "s": 228.02, "l": 200, "p": false, "tx": [{"n": "EDEKA Uyar", "a": 3, "d": "2026-07-30"}, {"n": "PENNY", "a": 10, "d": "2026-07-25"}, {"n": "REWE", "a": 1, "d": "2026-07-25"}, {"n": "Rossmann", "a": 6, "d": "2026-07-24"}, {"n": "Penny Lindwurm", "a": 9, "d": "2026-07-18"}, {"n": "dm", "a": 6, "d": "2026-07-17"}, {"n": "REWE", "a": 14, "d": "2026-07-16"}, {"n": "HelloFresh", "a": 64.37, "d": "2026-07-16"}, {"n": "Supermercado", "a": 5, "d": "2026-07-15"}, {"n": "VollCorner", "a": 7, "d": "2026-07-14"}, {"n": "REWE", "a": 16, "d": "2026-07-13"}, {"n": "dm-drogerie", "a": 14, "d": "2026-07-09"}, {"n": "Lidl", "a": 29, "d": "2026-07-09"}, {"n": "REWE", "a": 3, "d": "2026-07-09"}, {"n": "Lidl", "a": 18, "d": "2026-07-04"}, {"n": "dm", "a": 22.65, "d": "2026-07-01"}]}, {"cat": "Others", "s": 6, "l": 40, "p": false, "tx": [{"n": "Yadaphone", "a": 6, "d": "2026-07-01"}]}, {"cat": "Transportation", "s": 67.85, "l": 60, "p": false, "tx": [{"n": "Lime Scooter", "a": 8, "d": "2026-07-18"}, {"n": "Mopla", "a": 59.85, "d": "2026-07-04"}]}, {"cat": "Phone", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Gifts Given", "s": 0, "l": 30, "p": false, "tx": []}, {"cat": "Dental Insurance", "s": 40.3, "l": 40.3, "p": false, "tx": [{"n": "Dental Insurance Feather", "a": 40.3, "d": "2026-07-02"}]}, {"cat": "Utilities & Laundry", "s": 82.64, "l": 100, "p": false, "tx": [{"n": "Internet PYUR", "a": 33.99, "d": "2026-07-01"}, {"n": "Octopus Energy", "a": 48.65, "d": "2026-07-01"}]}, {"cat": "Eat Out", "s": 251.4, "l": 180, "p": false, "tx": [{"n": "MY Hatay Yöreselleri", "a": 15, "d": "2026-07-23"}, {"n": "SumUp *Bashu GmbH", "a": 14, "d": "2026-07-22"}, {"n": "Baeckerei Zoettl", "a": 3, "d": "2026-07-22"}, {"n": "Eataly", "a": 4, "d": "2026-07-21"}, {"n": "SumUp *Galata Doner", "a": 10, "d": "2026-07-20"}, {"n": "LS Burgermeister GmbH", "a": 13, "d": "2026-07-18"}, {"n": "Munchener Callshop", "a": 6, "d": "2026-07-18"}, {"n": "Hendlgrillerei Markus", "a": 9, "d": "2026-07-16"}, {"n": "Klara Latranyi", "a": 5, "d": "2026-07-15"}, {"n": "Doner", "a": 9, "d": "2026-07-15"}, {"n": "McDonald's", "a": 4, "d": "2026-07-13"}, {"n": "Croissant", "a": 2.2, "d": "2026-07-11"}, {"n": "Vereinsheim", "a": 15, "d": "2026-07-11"}, {"n": "NARA Holzkohle Grill", "a": 10, "d": "2026-07-11"}, {"n": "Brasserie", "a": 6, "d": "2026-07-11"}, {"n": "Tollwood", "a": 15, "d": "2026-07-11"}, {"n": "Augustiner-Keller", "a": 23, "d": "2026-07-10"}, {"n": "Augustiner-Keller", "a": 10, "d": "2026-07-10"}, {"n": "lunch", "a": 11, "d": "2026-07-08"}, {"n": "Shawarma", "a": 11, "d": "2026-07-06"}, {"n": "Waldgasthof Buchenhain", "a": 28, "d": "2026-07-04"}, {"n": "Herrmannsdorfer", "a": 6, "d": "2026-07-04"}, {"n": "Boazn", "a": 9, "d": "2026-07-04"}, {"n": "Helado", "a": 2.2, "d": "2026-07-03"}, {"n": "NiL Café", "a": 11, "d": "2026-07-03"}]}, {"cat": "Haircut", "s": 0, "l": 23, "p": false, "tx": []}, {"cat": "Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Fitness & Gym", "s": 104, "l": 70, "p": false, "tx": [{"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-07-29"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-07-22"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-07-13"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-07-08"}, {"n": "EGYM Wellpass 07-2026", "a": 29, "d": "2026-07-07"}, {"n": "Deutschland Fitness", "a": 15, "d": "2026-07-01"}]}, {"cat": "Clothing", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Rent", "a": 1000, "d": "2026-07-01"}]}, {"cat": "Other Insurance", "s": 56.87, "l": 66, "p": false, "tx": [{"n": "Seguro Mamá", "a": 26.87, "d": "2026-07-01"}, {"n": "Transfer to RadioTax", "a": 30, "d": "2026-07-01"}]}, {"cat": "Subscriptions", "s": 2.46, "l": 20, "p": false, "tx": [{"n": "Spotify", "a": 2.46, "d": "2026-07-09"}]}, {"cat": "Entertainment & Leisure", "s": 0, "l": 80, "p": false, "tx": []}, {"cat": "Pension", "s": 72.7, "l": 67, "p": false, "tx": [{"n": "Pension Colombia", "a": 72.7, "d": "2026-07-01"}]}, {"cat": "Household", "s": 161.77, "l": 40, "p": false, "tx": [{"n": "Amazon", "a": 76.28, "d": "2026-07-20"}, {"n": "Decathlon - Decke", "a": 8, "d": "2026-07-18"}, {"n": "Ceramic Pan - Amazon", "a": 77.49, "d": "2026-07-05"}]}]}, {"label": "August", "abbr": "Aug", "year": 2026, "income": 5398.5, "expenses": 3243.24, "total_expenses": 3243.24, "savings": 317.81, "savings_rate": 5.9, "margin": 2155.26, "net_worth": 5418.57, "profits": 55.27, "budgets": [{"cat": "Fitness & Gym", "s": 89, "l": 80, "p": false, "tx": [{"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-08-26"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-08-17"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-08-12"}, {"n": "EGYM Wellpass 08-2026", "a": 29, "d": "2026-08-07"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-08-03"}]}, {"cat": "Cora", "s": 541.37, "l": 113, "p": false, "tx": [{"n": "Zooplus", "a": 148, "d": "2026-08-29"}, {"n": "Zooplus", "a": 106.87, "d": "2026-08-29"}, {"n": "Amazon", "a": 13.33, "d": "2026-08-27"}, {"n": "Amazon", "a": 22.49, "d": "2026-08-27"}, {"n": "Amazon (Refunded - see Aug 31 entry)", "a": 0.0, "d": "2026-08-25"}, {"n": "Fressnapf", "a": 6, "d": "2026-08-24"}, {"n": "Amazon", "a": 53, "d": "2026-08-24"}, {"n": "Amazon", "a": 28.98, "d": "2026-08-24"}, {"n": "Amazon", "a": 68.88, "d": "2026-08-24"}, {"n": "Patitas&Co", "a": 25, "d": "2026-08-22"}, {"n": "LOBITOSandCO", "a": 15, "d": "2026-08-22"}, {"n": "LOBITOSandCO", "a": 17, "d": "2026-08-21"}, {"n": "Naturanimal", "a": 3, "d": "2026-08-21"}, {"n": "Amazon", "a": 33.82, "d": "2026-08-01"}]}, {"cat": "Household", "s": 0, "l": 100, "p": false, "tx": []}, {"cat": "Pension", "s": 78, "l": 67, "p": false, "tx": [{"n": "Colpensiones", "a": 78, "d": "2026-08-04"}]}, {"cat": "Entertainment & Leisure", "s": 55, "l": 80, "p": false, "tx": [{"n": "Groupon", "a": 43, "d": "2026-08-15"}, {"n": "Going out with friends", "a": 12, "d": "2026-08-08"}]}, {"cat": "Clothing", "s": 85, "l": 33, "p": false, "tx": [{"n": "Lemon Tee Retail", "a": 31, "d": "2026-08-18"}, {"n": "Makarthy Malaga", "a": 54, "d": "2026-08-13"}]}, {"cat": "Subscriptions", "s": 10.61, "l": 20, "p": false, "tx": [{"n": "Storytel", "a": 5, "d": "2026-08-30"}, {"n": "Apple.com/Bill", "a": 3.15, "d": "2026-08-21"}, {"n": "Spotify", "a": 2.46, "d": "2026-08-10"}]}, {"cat": "Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Other Insurance", "s": 94.08, "l": 61, "p": false, "tx": [{"n": "Rundfunk ARD, ZDF, DRadio", "a": 55.08, "d": "2026-08-17"}, {"n": "Seguros SURA", "a": 29, "d": "2026-08-03"}, {"n": "BARMER", "a": 10, "d": "2026-08-02"}]}, {"cat": "Rent/Mortgage", "s": 1170, "l": 1000, "p": false, "tx": [{"n": "Addendum Deposit - Hansastraße 147", "a": 170, "d": "2026-08-26"}, {"n": "Rent - Hansastraße 147", "a": 1000, "d": "2026-08-01"}]}, {"cat": "Phone", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Gifts Given", "s": 0, "l": 30, "p": false, "tx": []}, {"cat": "Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Holidays", "s": 213.9, "l": 200, "p": false, "tx": [{"n": "Renfe", "a": 2, "d": "2026-08-24"}, {"n": "Aena", "a": 17, "d": "2026-08-23"}, {"n": "LH EMV VI Spain EUR EU", "a": 81, "d": "2026-08-23"}, {"n": "EMT Madrid", "a": 4, "d": "2026-08-23"}, {"n": "Renfe", "a": 4, "d": "2026-08-23"}, {"n": "Renfe", "a": 2, "d": "2026-08-23"}, {"n": "Uber", "a": 22, "d": "2026-08-23"}, {"n": "Uber", "a": 9, "d": "2026-08-22"}, {"n": "Museo Picasso Málaga", "a": 14, "d": "2026-08-14"}, {"n": "MS* Funkerhostel", "a": 4, "d": "2026-08-14"}, {"n": "Inflight Service", "a": 5.9, "d": "2026-08-13"}, {"n": "FlamencoTickets", "a": 29, "d": "2026-08-13"}, {"n": "Hard Rock Cafe", "a": 20, "d": "2026-08-13"}]}, {"cat": "Medicine", "s": 0, "l": 35, "p": false, "tx": []}, {"cat": "Transportation", "s": 15, "l": 70, "p": false, "tx": [{"n": "Metro de Madrid", "a": 5, "d": "2026-08-22"}, {"n": "Renfe", "a": 2, "d": "2026-08-22"}, {"n": "Renfe", "a": 2, "d": "2026-08-22"}, {"n": "Metro de Madrid", "a": 4, "d": "2026-08-21"}, {"n": "Renfe", "a": 2, "d": "2026-08-21"}]}, {"cat": "Eat Out", "s": 443.6, "l": 350, "p": false, "tx": [{"n": "Plenti", "a": 17, "d": "2026-08-22"}, {"n": "Chocolatería San Ginés", "a": 6, "d": "2026-08-21"}, {"n": "Chocolatería San Ginés", "a": 7, "d": "2026-08-21"}, {"n": "Puerta Andalucia", "a": 7, "d": "2026-08-20"}, {"n": "Caferga Hosteleria", "a": 47.1, "d": "2026-08-20"}, {"n": "Abades Mérida", "a": 7, "d": "2026-08-20"}, {"n": "Cena", "a": 100, "d": "2026-08-16"}, {"n": "Eating out", "a": 80, "d": "2026-08-16"}, {"n": "La Tranca", "a": 7, "d": "2026-08-14"}, {"n": "Oakberry", "a": 13.5, "d": "2026-08-13"}, {"n": "Too Good To Go", "a": 6, "d": "2026-08-13"}, {"n": "Lolita Taberna", "a": 11, "d": "2026-08-13"}, {"n": "Aut Deutschakademie Spr.", "a": 2, "d": "2026-08-12"}, {"n": "Klara Latranyi", "a": 5, "d": "2026-08-11"}, {"n": "Foodji", "a": 11, "d": "2026-08-11"}, {"n": "Döner", "a": 14, "d": "2026-08-10"}, {"n": "Bäckerei Der Beck", "a": 6, "d": "2026-08-09"}, {"n": "Espressolab", "a": 7, "d": "2026-08-09"}, {"n": "La Mia Pizza", "a": 9, "d": "2026-08-09"}, {"n": "Hoflinger 10136", "a": 7, "d": "2026-08-08"}, {"n": "Keepers & Cooks", "a": 31, "d": "2026-08-08"}, {"n": "Too Good To Go", "a": 7, "d": "2026-08-05"}, {"n": "Too Good To Go", "a": 9, "d": "2026-08-02"}, {"n": "Café Gans am Wasser", "a": 8, "d": "2026-08-01"}, {"n": "La Mia Pizza", "a": 19, "d": "2026-08-01"}]}, {"cat": "Utilities & Laundry", "s": 137.64, "l": 85, "p": false, "tx": [{"n": "Goldgas - Strom", "a": 49, "d": "2026-08-31"}, {"n": "Cafe Gans Am Wasser", "a": 6, "d": "2026-08-30"}, {"n": "Octopus Energy", "a": 48.65, "d": "2026-08-03"}, {"n": "PYUR", "a": 33.99, "d": "2026-08-03"}]}, {"cat": "Dental Insurance", "s": 40.3, "l": 40.3, "p": false, "tx": [{"n": "Feather - Insurance", "a": 40.3, "d": "2026-08-04"}]}, {"cat": "Groceries", "s": 192.74, "l": 260, "p": false, "tx": [{"n": "REWE", "a": 14, "d": "2026-08-31"}, {"n": "dm", "a": 13, "d": "2026-08-29"}, {"n": "Lidl", "a": 27, "d": "2026-08-29"}, {"n": "REWE", "a": 3, "d": "2026-08-28"}, {"n": "Lidl", "a": 16, "d": "2026-08-27"}, {"n": "REWE", "a": 14, "d": "2026-08-26"}, {"n": "REWE", "a": 6, "d": "2026-08-25"}, {"n": "Carrefour Express", "a": 2, "d": "2026-08-20"}, {"n": "Lidl", "a": 36, "d": "2026-08-15"}, {"n": "Dia", "a": 4, "d": "2026-08-13"}, {"n": "REWE", "a": 18.74, "d": "2026-08-12"}, {"n": "Privat Baeckerei Wimme", "a": 3, "d": "2026-08-11"}, {"n": "MUeLLER NUeRNBERG 6-8 E", "a": 2, "d": "2026-08-09"}, {"n": "Lidl", "a": 12, "d": "2026-08-07"}, {"n": "dm", "a": 5, "d": "2026-08-07"}, {"n": "REWE", "a": 5, "d": "2026-08-06"}, {"n": "REWE", "a": 12, "d": "2026-08-01"}]}, {"cat": "Others", "s": 47, "l": 160, "p": false, "tx": [{"n": "Other", "a": 32, "d": "2026-08-25"}, {"n": "DHL", "a": 6, "d": "2026-08-25"}, {"n": "Real", "a": 9, "d": "2026-08-22"}]}, {"cat": "Haircut", "s": 30, "l": 24, "p": false, "tx": [{"n": "Studio 15", "a": 30, "d": "2026-08-08"}]}]}, {"label": "September", "abbr": "Sep", "year": 2026, "income": 4153.66, "expenses": 2325.48, "total_expenses": 2325.48, "savings": 857.58, "savings_rate": 20.6, "margin": 1828.18, "net_worth": 7246.75, "profits": 13.1, "budgets": [{"cat": "Other Insurance", "s": 29, "l": 61, "p": false, "tx": [{"n": "Seguros SURA", "a": 29, "d": "2026-09-03"}]}, {"cat": "Dental Insurance", "s": 40.3, "l": 40.3, "p": false, "tx": [{"n": "Feather - Insurance", "a": 40.3, "d": "2026-09-02"}]}, {"cat": "Transportation", "s": 59.85, "l": 70, "p": false, "tx": [{"n": "Mopla", "a": 59.85, "d": "2026-09-08"}]}, {"cat": "Haircut", "s": 25, "l": 24, "p": false, "tx": [{"n": "Studio 15", "a": 25, "d": "2026-09-25"}]}, {"cat": "Clothing", "s": 0, "l": 33, "p": false, "tx": []}, {"cat": "Gifts Given", "s": 33.51, "l": 30, "p": false, "tx": [{"n": "Mom Birthday Gift", "a": 33.51, "d": "2026-09-26"}]}, {"cat": "Phone", "s": 17, "l": 0.0, "p": true, "tx": [{"n": "Yadaphone", "a": 6, "d": "2026-09-10"}, {"n": "Yadaphone", "a": 11, "d": "2026-09-04"}]}, {"cat": "Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Subscriptions", "s": 27.25, "l": 20, "p": false, "tx": [{"n": "Perplexity", "a": 21.64, "d": "2026-09-25"}, {"n": "Apple.com/Bill", "a": 3.15, "d": "2026-09-21"}, {"n": "Spotify", "a": 2.46, "d": "2026-09-16"}]}, {"cat": "Medicine", "s": 0, "l": 35, "p": false, "tx": []}, {"cat": "Pension", "s": 78, "l": 67, "p": false, "tx": [{"n": "Colpensiones", "a": 78, "d": "2026-09-04"}]}, {"cat": "Holidays", "s": 0, "l": 200, "p": false, "tx": []}, {"cat": "Others", "s": 9, "l": 160, "p": false, "tx": [{"n": "Ōura Ring", "a": 9, "d": "2026-09-08"}]}, {"cat": "Groceries", "s": 293.56, "l": 260, "p": false, "tx": [{"n": "REWE", "a": 9, "d": "2026-09-29"}, {"n": "REWE", "a": 12, "d": "2026-09-26"}, {"n": "REWE", "a": 2, "d": "2026-09-26"}, {"n": "REWE", "a": 6, "d": "2026-09-26"}, {"n": "dm", "a": 2, "d": "2026-09-25"}, {"n": "dm-drogerie", "a": 30, "d": "2026-09-24"}, {"n": "Rossmann", "a": 13, "d": "2026-09-24"}, {"n": "REWE", "a": 5, "d": "2026-09-23"}, {"n": "REWE.de", "a": 4.07, "d": "2026-09-21"}, {"n": "REWE", "a": 11, "d": "2026-09-19"}, {"n": "REWE", "a": 12, "d": "2026-09-19"}, {"n": "dm", "a": 21, "d": "2026-09-18"}, {"n": "Lidl", "a": 12.59, "d": "2026-09-18"}, {"n": "HelloFresh", "a": 58.9, "d": "2026-09-16"}, {"n": "REWE", "a": 1, "d": "2026-09-16"}, {"n": "REWE", "a": 15, "d": "2026-09-12"}, {"n": "Penny", "a": 5, "d": "2026-09-12"}, {"n": "REWE", "a": 34, "d": "2026-09-11"}, {"n": "REWE", "a": 5, "d": "2026-09-07"}, {"n": "REWE", "a": 4, "d": "2026-09-07"}, {"n": "HIT", "a": 3, "d": "2026-09-05"}, {"n": "dm-drogerie", "a": 7, "d": "2026-09-04"}, {"n": "Istanbul Supermarkt", "a": 15, "d": "2026-09-03"}, {"n": "REWE", "a": 6, "d": "2026-09-01"}]}, {"cat": "Cora", "s": 197.83, "l": 113, "p": false, "tx": [{"n": "Amazon", "a": 73.53, "d": "2026-09-16"}, {"n": "Amazon", "a": 17.3, "d": "2026-09-10"}, {"n": "Rex Tierarztpraxis Muenchen", "a": 107, "d": "2026-09-05"}]}, {"cat": "Eat Out", "s": 317.19, "l": 350, "p": false, "tx": [{"n": "Alpen Imbiss", "a": 8.5, "d": "2026-09-20"}, {"n": "McDonald's", "a": 3.99, "d": "2026-09-20"}, {"n": "McDonald's", "a": 5, "d": "2026-09-20"}, {"n": "Bavaroi", "a": 11.5, "d": "2026-09-20"}, {"n": "barer cafe GmbH", "a": 9, "d": "2026-09-19"}, {"n": "Café Nil", "a": 15.6, "d": "2026-09-19"}, {"n": "Sub E V", "a": 3.6, "d": "2026-09-19"}, {"n": "Kebabo", "a": 7, "d": "2026-09-18"}, {"n": "ilfa GmbH", "a": 36, "d": "2026-09-18"}, {"n": "Kebabo", "a": 7, "d": "2026-09-16"}, {"n": "Pur Esszellent", "a": 10, "d": "2026-09-15"}, {"n": "McDonald's", "a": 6, "d": "2026-09-14"}, {"n": "Calima - Specialty Coffee", "a": 15, "d": "2026-09-13"}, {"n": "Kebabo", "a": 9, "d": "2026-09-11"}, {"n": "Kebabo", "a": 7, "d": "2026-09-10"}, {"n": "McDonald's", "a": 6, "d": "2026-09-09"}, {"n": "Calima - Specialty Coffee", "a": 6, "d": "2026-09-09"}, {"n": "Foodji", "a": 16, "d": "2026-09-08"}, {"n": "Restaurant am Chinesischen", "a": 28, "d": "2026-09-08"}, {"n": "Best Döner & Falafel", "a": 9, "d": "2026-09-06"}, {"n": "Calima - Specialty Coffee", "a": 11, "d": "2026-09-06"}, {"n": "Ruff's Burger", "a": 23, "d": "2026-09-05"}, {"n": "Eiscafe Riviera", "a": 26, "d": "2026-09-05"}, {"n": "Lunch", "a": 4.6, "d": "2026-09-01"}, {"n": "Food", "a": 33.4, "d": "2026-09-01"}]}, {"cat": "Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Rent - Hansastraße 147", "a": 1000, "d": "2026-09-01"}]}, {"cat": "Household", "s": 17, "l": 100, "p": false, "tx": [{"n": "PayPal - Kians Garden", "a": 11, "d": "2026-09-17"}, {"n": "Action", "a": 4, "d": "2026-09-09"}, {"n": "Action", "a": 2, "d": "2026-09-09"}]}, {"cat": "Utilities & Laundry", "s": 82.99, "l": 85, "p": false, "tx": [{"n": "Goldgas GmbH - Electricity", "a": 49, "d": "2026-09-30"}, {"n": "PYUR", "a": 33.99, "d": "2026-09-01"}]}, {"cat": "Fitness & Gym", "s": 44, "l": 80, "p": false, "tx": [{"n": "EGYM Wellpass 09-2026", "a": 29, "d": "2026-09-08"}, {"n": "Daschland Fitness - Flex 8 Wochen", "a": 15, "d": "2026-09-01"}]}, {"cat": "Entertainment & Leisure", "s": 54, "l": 80, "p": false, "tx": [{"n": "La Mia Pizza", "a": 9, "d": "2026-09-30"}, {"n": "Oktoberfest", "a": 34, "d": "2026-09-21"}, {"n": "Cinemaxx", "a": 11, "d": "2026-09-07"}]}]}, {"label": "October", "abbr": "Oct", "year": 2026, "income": 3660.13, "expenses": 2460.03, "total_expenses": 2460.03, "savings": 200.0, "savings_rate": 5.5, "margin": 1200.1, "net_worth": 8446.85, "profits": 0.0, "budgets": [{"cat": "Clothing", "s": 26, "l": 33, "p": false, "tx": [{"n": "Marlù", "a": 26, "d": "2026-10-11"}]}, {"cat": "Dental Insurance", "s": 0, "l": 40.3, "p": false, "tx": []}, {"cat": "Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Phone", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "Pension", "s": 79, "l": 67, "p": false, "tx": [{"n": "Colpensiones - Pension", "a": 79, "d": "2026-10-08"}]}, {"cat": "Transportation", "s": 59.85, "l": 70, "p": false, "tx": [{"n": "mopla", "a": 59.85, "d": "2026-10-02"}]}, {"cat": "Subscriptions", "s": 14.61, "l": 20, "p": false, "tx": [{"n": "Apple.com/bill", "a": 3.15, "d": "2026-10-21"}, {"n": "Spotify P47D7... - Subscription", "a": 2.46, "d": "2026-10-10"}, {"n": "Ōura Ring - Subscription", "a": 9, "d": "2026-10-08"}]}, {"cat": "Medicine", "s": 61, "l": 35, "p": false, "tx": [{"n": "Tell Apotheke", "a": 29, "d": "2026-10-19"}, {"n": "Apotheke", "a": 15, "d": "2026-10-12"}, {"n": "Farmacia", "a": 17, "d": "2026-10-07"}]}, {"cat": "Gifts Given", "s": 177.46, "l": 30, "p": false, "tx": [{"n": "Cirque du Soleil gift to Nicolas", "a": 78.23, "d": "2026-10-27"}, {"n": "Cirque du Soleil gift to Juan", "a": 78.23, "d": "2026-10-27"}, {"n": "Regalo Giada cumpleaños", "a": 21, "d": "2026-10-21"}]}, {"cat": "Other Insurance", "s": 29, "l": 61, "p": false, "tx": [{"n": "Seguros SURA - Insurance", "a": 29, "d": "2026-10-08"}]}, {"cat": "Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "Haircut", "s": 13, "l": 24, "p": false, "tx": [{"n": "Stella Nail Di Zhan X", "a": 13, "d": "2026-10-08"}]}, {"cat": "Fitness & Gym", "s": 95.45, "l": 80, "p": false, "tx": [{"n": "Massage", "a": 50, "d": "2026-10-27"}, {"n": "Daschland Fitness - Flex 8 Weeks", "a": 15, "d": "2026-10-14"}, {"n": "EGYM Wellpass - Fitness Subscription", "a": 30.45, "d": "2026-10-08"}]}, {"cat": "Entertainment & Leisure", "s": 175.85, "l": 80, "p": false, "tx": [{"n": "Cirque du Soleil tickets (my entrance)", "a": 78.85, "d": "2026-10-27"}, {"n": "Kebabo", "a": 7, "d": "2026-10-21"}, {"n": "Eventim", "a": 26, "d": "2026-10-16"}, {"n": "Verona Box Office", "a": 42, "d": "2026-10-10"}, {"n": "Foodji", "a": 15, "d": "2026-10-06"}, {"n": "Kebabo", "a": 7, "d": "2026-10-01"}]}, {"cat": "Cora", "s": 177.91, "l": 113, "p": false, "tx": [{"n": "Rex Tierarztpr.Muenchen P", "a": 52, "d": "2026-10-13"}, {"n": "DA Deutsche Allgemeine - Pet Insurance (Cora)", "a": 30.9, "d": "2026-10-06"}, {"n": "Amazon Cora", "a": 95.01, "d": "2026-10-02"}]}, {"cat": "Utilities & Laundry", "s": 49, "l": 85, "p": false, "tx": [{"n": "goldgas - Strom Abschlag", "a": 49, "d": "2026-11-02"}]}, {"cat": "Holidays", "s": 0, "l": 200, "p": false, "tx": []}, {"cat": "Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Nevena Anteservic - Rent Hansastraße 147", "a": 1000, "d": "2026-10-01"}]}, {"cat": "Eat Out", "s": 60, "l": 350, "p": false, "tx": [{"n": "Kebabo", "a": 9, "d": "2026-10-26"}, {"n": "La Prosciutteria", "a": 10, "d": "2026-10-11"}, {"n": "Siba Srl", "a": 2, "d": "2026-10-10"}, {"n": "Panificio Verena", "a": 10, "d": "2026-10-10"}, {"n": "L' Arte Del Gelato", "a": 4, "d": "2026-10-10"}, {"n": "PIZZERIA GEMMA", "a": 23, "d": "2026-10-10"}, {"n": "ATV Verona", "a": 2, "d": "2026-10-09"}]}, {"cat": "Household", "s": 64.99, "l": 100, "p": false, "tx": [{"n": "dm-drogerie", "a": 3, "d": "2026-10-24"}, {"n": "Copy of key", "a": 19, "d": "2026-10-24"}, {"n": "dm-drogerie", "a": 9, "d": "2026-10-17"}, {"n": "PYUR Vertrieb + Service - Internet", "a": 33.99, "d": "2026-10-01"}]}, {"cat": "Groceries", "s": 339.91, "l": 260, "p": false, "tx": [{"n": "Foodji", "a": 11, "d": "2026-10-29"}, {"n": "Privat Bäckerei Wimmer", "a": 3, "d": "2026-10-26"}, {"n": "Lidl sagt Danke", "a": 34, "d": "2026-10-24"}, {"n": "REWE", "a": 7, "d": "2026-10-24"}, {"n": "REWE", "a": 2, "d": "2026-10-24"}, {"n": "REWE", "a": 3, "d": "2026-10-23"}, {"n": "REWE", "a": 21.92, "d": "2026-10-23"}, {"n": "REWE", "a": 16, "d": "2026-10-22"}, {"n": "REWE ", "a": 7, "d": "2026-10-20"}, {"n": "Rossmann", "a": 23, "d": "2026-10-16"}, {"n": "dm", "a": 12, "d": "2026-10-13"}, {"n": "REWE", "a": 4, "d": "2026-10-12"}, {"n": "iN's Mercato", "a": 3, "d": "2026-10-11"}, {"n": "La Bottega della Gina", "a": 22, "d": "2026-10-11"}, {"n": "Tuday Conad", "a": 2, "d": "2026-10-10"}, {"n": "Tuday Conad", "a": 20, "d": "2026-10-09"}, {"n": "iN's Mercato", "a": 1, "d": "2026-10-09"}, {"n": "HelloFresh - Groceries", "a": 66.99, "d": "2026-10-08"}, {"n": "REWE", "a": 32, "d": "2026-10-06"}, {"n": "REWE", "a": 37, "d": "2026-10-02"}, {"n": "Foodji", "a": 12, "d": "2026-10-01"}]}, {"cat": "Others", "s": 37, "l": 160, "p": false, "tx": [{"n": "Others", "a": 37, "d": "2026-10-18"}]}]}, {"label": "November", "abbr": "Nov", "year": 2026, "income": 3856.21, "expenses": 4333.47, "total_expenses": 4333.47, "savings": 300.0, "savings_rate": 7.8, "margin": -477.26, "net_worth": 7969.59, "profits": 0.02, "budgets": [{"cat": "🔁 Subscriptions COP", "s": 5.56, "l": 75190, "p": false, "tx": [{"n": "Apple Music", "a": 2.42, "d": "2026-11-22"}, {"n": "iCloud", "a": 3.15, "d": "2026-11-22"}]}, {"cat": "💊 Medicine", "s": 43.25, "l": 35, "p": false, "tx": [{"n": "MONACO APOTHEKE", "a": 32.85, "d": "2026-11-25"}, {"n": "Monaco-Apotheke", "a": 10.4, "d": "2026-11-24"}]}, {"cat": "🏠 Household", "s": 59.45, "l": 100, "p": false, "tx": [{"n": "dm", "a": 9.45, "d": "2026-11-25"}, {"n": "dm-drogerie", "a": 5, "d": "2026-11-21"}, {"n": "dm-drogerie", "a": 9, "d": "2026-11-21"}, {"n": "dm-drogerie", "a": 36, "d": "2026-11-14"}]}, {"cat": "🏋️ Fitness & Gym", "s": 60.45, "l": 80, "p": false, "tx": [{"n": "Deutschland Fitness GmbH", "a": 15, "d": "2026-11-25"}, {"n": "Daschland Fitness", "a": 15, "d": "2026-11-18"}, {"n": "EGYM Wellpass", "a": 30.45, "d": "2026-11-09"}]}, {"cat": "🏡 Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Rent Nov 2026", "a": 1000, "d": "2026-11-01"}]}, {"cat": "✈️ Holidays", "s": 929, "l": 200, "p": false, "tx": [{"n": "Lufthansa", "a": 929, "d": "2026-11-29"}]}, {"cat": "📦 Others", "s": 69.78, "l": 50, "p": false, "tx": [{"n": "Order Amazon (Johannes)", "a": 69.78, "d": "2026-11-22"}]}, {"cat": "📱 Phone", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "📚 Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "🎁 Gifts Given", "s": 0, "l": 30, "p": false, "tx": []}, {"cat": "🔁 Subscriptions", "s": 19, "l": 20, "p": false, "tx": [{"n": "Storytel", "a": 10, "d": "2026-11-28"}, {"n": "Ōura Ring - Subscription", "a": 9, "d": "2026-11-08"}]}, {"cat": "🍽️ Eat Out", "s": 230.5, "l": 350, "p": false, "tx": [{"n": "Foodji", "a": 10, "d": "2026-11-29"}, {"n": "SumUp *BAVAROI OKTOBE", "a": 10, "d": "2026-11-29"}, {"n": "LS RBSG Gastronomie Gm", "a": 25, "d": "2026-11-28"}, {"n": "Ora Cafe", "a": 5, "d": "2026-11-23"}, {"n": "The Wunder Company", "a": 4, "d": "2026-11-21"}, {"n": "Pur Esszellent", "a": 17, "d": "2026-11-18"}, {"n": "SNACO", "a": 2, "d": "2026-11-17"}, {"n": "Best Döner & Falafel", "a": 8.5, "d": "2026-11-16"}, {"n": "McDonald's", "a": 7, "d": "2026-11-14"}, {"n": "Best Döner & Falafel", "a": 9, "d": "2026-11-13"}, {"n": "ILFA", "a": 59, "d": "2026-11-12"}, {"n": "Foodji", "a": 12, "d": "2026-11-11"}, {"n": "LA MIA PIZZA", "a": 9, "d": "2026-11-10"}, {"n": "ilfa GmbH", "a": 46, "d": "2026-11-07"}, {"n": "Kebabo", "a": 7, "d": "2026-11-06"}]}, {"cat": "💇 Haircut", "s": 29, "l": 24, "p": false, "tx": [{"n": "STUDIO 15", "a": 29, "d": "2026-11-14"}]}, {"cat": "🐱 Cora", "s": 1291.13, "l": 113, "p": false, "tx": [{"n": "Cora (Revolut)", "a": 13, "d": "2026-11-24"}, {"n": "Rex Tierarztpraxis München-Poccistraße", "a": 94.77, "d": "2026-11-23"}, {"n": "Cora - medicina (efectivo)", "a": 20, "d": "2026-11-22"}, {"n": "Fressnapf", "a": 18.75, "d": "2026-11-21"}, {"n": "Rex Tierarztpraxis München (Revolut)", "a": 854.56, "d": "2026-11-21"}, {"n": "Rex Tierarztpraxis München-Poccistraße", "a": 47.05, "d": "2026-11-16"}, {"n": "Cora Cx REX", "a": 243, "d": "2026-11-13"}]}, {"cat": "🎭 Entertainment & Leisure", "s": 97, "l": 80, "p": false, "tx": [{"n": "Tollwood Festival", "a": 10, "d": "2026-11-29"}, {"n": "Tollwood Festival", "a": 7, "d": "2026-11-29"}, {"n": "Tollwood Festival", "a": 15, "d": "2026-11-29"}, {"n": "Tollwood Festival", "a": 9, "d": "2026-11-29"}, {"n": "EB *COMEDIA 100 EN ESP", "a": 56, "d": "2026-11-09"}]}, {"cat": "💡 Utilities & Laundry", "s": 179.99, "l": 85, "p": false, "tx": [{"n": "goldgas - Strom Abschlag", "a": 49, "d": "2026-11-30"}, {"n": "Nevena Anteservic - Nachzahlung 2025 Hansastraße 147", "a": 97, "d": "2026-11-10"}, {"n": "PYUR - Internet", "a": 33.99, "d": "2026-11-02"}]}, {"cat": "🎓 Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "🚆 Transportation", "s": 0, "l": 70, "p": false, "tx": []}, {"cat": "🛡️ Other Insurance", "s": 25.29, "l": 61, "p": false, "tx": [{"n": "Seguro Mom (SURA)", "a": 25.29, "d": "2026-11-07"}]}, {"cat": "👕 Clothing", "s": 23, "l": 33, "p": false, "tx": [{"n": "Vinted", "a": 23, "d": "2026-11-09"}]}, {"cat": "🏦 Pension", "s": 79, "l": 67, "p": false, "tx": [{"n": "Colpensiones - Pension", "a": 79, "d": "2026-11-03"}]}, {"cat": "🛒 Groceries", "s": 192.07, "l": 260, "p": false, "tx": [{"n": "Bäckerei Ziegler", "a": 4, "d": "2026-11-29"}, {"n": "REWE", "a": 7, "d": "2026-11-27"}, {"n": "REWE", "a": 12.11, "d": "2026-11-25"}, {"n": "Lidl", "a": 15.08, "d": "2026-11-25"}, {"n": "REWE", "a": 1, "d": "2026-11-24"}, {"n": "REWE", "a": 46.88, "d": "2026-11-23"}, {"n": "Too Good To Go", "a": 6, "d": "2026-11-19"}, {"n": "REWE", "a": 19, "d": "2026-11-14"}, {"n": "REWE", "a": 10, "d": "2026-11-13"}, {"n": "REWE", "a": 13, "d": "2026-11-13"}, {"n": "REWE", "a": 9, "d": "2026-11-09"}, {"n": "REWE", "a": 27, "d": "2026-11-09"}, {"n": "REWE", "a": 14, "d": "2026-11-07"}, {"n": "REWE", "a": 8, "d": "2026-11-06"}]}]}, {"label": "December", "abbr": "Dec", "year": 2026, "income": 3679.38, "expenses": 1443.13, "total_expenses": 1443.13, "savings": 300.0, "savings_rate": 8.2, "margin": 2236.25, "net_worth": 10205.83, "profits": 0.75, "budgets": [{"cat": "🍽️ Eat Out COP", "s": 51.45, "l": 300000, "p": false, "tx": [{"n": "Georgen 37 GmbH", "a": 51.45, "d": "2026-12-03"}]}, {"cat": "🛒 Groceries", "s": 54, "l": 260, "p": false, "tx": [{"n": "Tienda Latina (efectivo)", "a": 25, "d": "2026-12-08"}, {"n": "REWE", "a": 4, "d": "2026-12-07"}, {"n": "Yormas Ag", "a": 5, "d": "2026-12-06"}, {"n": "REWE", "a": 20, "d": "2026-12-03"}]}, {"cat": "💡 Utilities & Laundry", "s": 33.99, "l": 85, "p": false, "tx": [{"n": "PYUR - Internet", "a": 33.99, "d": "2026-12-01"}]}, {"cat": "🏦 Pension", "s": 74, "l": 90, "p": false, "tx": [{"n": "Colpensiones - Pension", "a": 74, "d": "2026-12-02"}]}, {"cat": "🏠 Household", "s": 0, "l": 100, "p": false, "tx": []}, {"cat": "💊 Medicine", "s": 0, "l": 35, "p": false, "tx": []}, {"cat": "🐱 Cora", "s": 106.69, "l": 113, "p": false, "tx": [{"n": "DA Deutsche Allgemeine - Pet Insurance (Cora)", "a": 30.9, "d": "2026-12-02"}, {"n": "Amazon Cora", "a": 75.79, "d": "2026-12-01"}]}, {"cat": "📦 Others", "s": 0, "l": 50, "p": false, "tx": []}, {"cat": "🔁 Subscriptions COP", "s": 0, "l": 75190, "p": false, "tx": []}, {"cat": "🎁 Gifts Given", "s": 0, "l": 30, "p": false, "tx": []}, {"cat": "🏡 Rent/Mortgage", "s": 1000, "l": 1000, "p": false, "tx": [{"n": "Rent Dec 2026", "a": 1000, "d": "2026-12-01"}]}, {"cat": "🍽️ Eat Out", "s": 67, "l": 350, "p": false, "tx": [{"n": "Best Doner", "a": 8, "d": "2026-12-06"}, {"n": "SumUp *Unique Burger Sen", "a": 26, "d": "2026-12-04"}, {"n": "SumUp *Paradesbildner", "a": 9, "d": "2026-12-04"}, {"n": "Frischbackstube Alp", "a": 3, "d": "2026-12-02"}, {"n": "Foodji", "a": 14, "d": "2026-12-02"}, {"n": "Kebabo", "a": 7, "d": "2026-12-01"}]}, {"cat": "✈️ Holidays", "s": 0, "l": 200, "p": false, "tx": []}, {"cat": "🚆 Transportation", "s": 0, "l": 70, "p": false, "tx": []}, {"cat": "💇 Haircut", "s": 28, "l": 24, "p": false, "tx": [{"n": "Haircut (efectivo)", "a": 28, "d": "2026-12-08"}]}, {"cat": "🎓 Online Courses", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "🔁 Subscriptions", "s": 0, "l": 20, "p": false, "tx": []}, {"cat": "👕 Clothing", "s": 0, "l": 33, "p": false, "tx": []}, {"cat": "🏋️ Fitness & Gym", "s": 0, "l": 80, "p": false, "tx": []}, {"cat": "🎭 Entertainment & Leisure", "s": 0, "l": 80, "p": false, "tx": []}, {"cat": "📱 Phone", "s": 0, "l": 0.0, "p": false, "tx": []}, {"cat": "🛡️ Other Insurance", "s": 28, "l": 61, "p": false, "tx": [{"n": "Seguros SURA - Insurance", "a": 28, "d": "2026-12-02"}]}, {"cat": "📚 Books & Supplies", "s": 0, "l": 20, "p": false, "tx": []}]}];
-let currentIdx = 6;
+{
+const D = {"generated": "11 Dec 2026 23:06", "target": 30, "months": [{"label": "December", "abbr": "Dec", "year": 2026, "income": 111.08, "expenses": 217.06, "savings": 649.3, "profits": 0, "margin": -105.98, "savings_rate": 584.5, "expected_income": 3000, "allocated": 3150, "unassigned": -150, "budget_expenses": 350, "budget_savings": 2800, "liquid_nw": -105.97, "total_nw": 7517.63, "budgets": [{"cat": "TEST Pension contributions", "l": 150, "s": 150, "tx": [{"n": "TEST 9 - Government pension contribution (delete me)", "a": 150, "d": "2026-12-11"}]}, {"cat": "TEST Expenses", "l": 150, "s": 67.06, "tx": [{"n": "TEST 4 - USD expense (delete me)", "a": 41.66, "d": "2026-12-11"}, {"n": "TEST 3 - EUR expense (delete me)", "a": 25.4, "d": "2026-12-11"}]}, {"cat": "TEST Budget", "l": 50, "s": 0, "tx": []}], "savings_goals": [{"cat": "TEST Savings", "l": 2700, "s": 500, "tx": [{"n": "TEST 7a - Savings transfer Revolut to Instant Savings (delete me)", "a": 500, "d": "2026-12-11"}]}, {"cat": "TEST Invest", "l": 100, "s": 149.3, "tx": [{"n": "TEST 8a - Voluntary pension from Revolut (delete me)", "a": 100, "d": "2026-12-11"}, {"n": "TEST 6a - Invest ETF from Revolut (delete me)", "a": 49.3, "d": "2026-12-11"}]}], "tx_count": 12}], "accounts": [{"n": "Revolut Instant Savings", "t": "Bank", "c": "EUR", "b": 500.0, "e": 500.0, "q": "liquid"}, {"n": "Paypal", "t": "Bank", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Trade Republic Visa Card", "t": "Bank", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Nu Bank", "t": "Bank", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Revolut Vacations", "t": "Bank", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Nequi", "t": "Bank", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Revolut RadioTax + Insurance", "t": "Bank", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Wise", "t": "Bank", "c": "EUR", "b": -25.4, "e": -25.4, "q": "liquid"}, {"n": "Atlantic Union", "t": "Bank", "c": "USD", "b": -45.0, "e": -41.66, "q": "liquid"}, {"n": "Revolut", "t": "Bank", "c": "EUR", "b": -999.3, "e": -999.3, "q": "liquid"}, {"n": "Cash USD", "t": "Cash", "c": "USD", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Cash EUR", "t": "Cash", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Cash COP", "t": "Cash", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Occidente Credit Card", "t": "Credit Card", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Nu Mastercard Gold", "t": "Credit Card", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Deposit Flat", "t": "Deposit Flat", "c": "EUR", "b": 0, "e": 0.0, "q": "total"}, {"n": "TEST Government Pension 1 - EUR (delete me)", "t": "Government Pension", "c": "EUR", "b": 5000, "e": 5000.0, "q": "total"}, {"n": "TEST Government Pension 2 - COP (delete me)", "t": "Government Pension", "c": "COP", "b": 10000000, "e": 2623.6, "q": "total"}, {"n": "Global66 USD", "t": "Investment", "c": "USD", "b": 336.05, "e": 311.08, "q": "liquid"}, {"n": "Quirion - Pension", "t": "Investment", "c": "EUR", "b": 100.0, "e": 100.0, "q": "liquid"}, {"n": "Trade Republic - Invest", "t": "Investment", "c": "EUR", "b": 49.3, "e": 49.3, "q": "liquid"}, {"n": "Global66 COP", "t": "Investment", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "XTB", "t": "Investment", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Trii", "t": "Investment", "c": "COP", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "a2censo", "t": "Investment", "c": "COP", "b": 0, "e": 0.0, "q": "total"}, {"n": "Klarna Card", "t": "Loan", "c": "EUR", "b": 0, "e": 0.0, "q": "liquid"}, {"n": "Colfuturo", "t": "Loan", "c": "USD", "b": 0, "e": 0.0, "q": "total"}], "gov_pension_note": "includes government pensions €7.624", "fx_note": "Net worth = Initial Balance + Account In − Account Out per account, converted at today's rates (1 EUR = 3,811.55 COP, 1 EUR = 1.08 USD; currency-api 2026-12-11)."};
+const M = D.months;
+let idx = M.length - 1;
 const COLORS = ['#E91E63','#D85A30','#FF9800','#534AB7','#BA7517','#1D9E75','#0F6E56','#993C1D','#3C3489','#854F0B','#2196F3','#9C27B0','#607D8B','#795548','#009688'];
- 
-function fmt(n)  { return '€'+n.toLocaleString('de-DE',{minimumFractionDigits:0,maximumFractionDigits:0}); }
-function fmtD(n) { return '€'+n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function pct(n)  { return Math.round(n)+'%'; }
-function bc(r)   { return r>=1?'#D85A30':r>=0.8?'#BA7517':'#1D9E75'; }
- 
-// ── KPI trend arrow vs previous month
-function trendHtml(current, prev, lowerIsBetter=false) {
-  if (prev === undefined || prev === null) return '';
-  const diff = current - prev;
-  if (Math.abs(diff) < 0.01) return '<span class="trend-flat">→ no change</span>';
-  const better = lowerIsBetter ? diff < 0 : diff > 0;
-  const cls = better ? 'trend-up' : 'trend-down';
-  const arrow = diff > 0 ? '▲' : '▼';
-  return `<span class="${cls}">${arrow} ${fmt(Math.abs(diff))} vs prev month</span>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = (n, d=0) => n == null ? '—' : (n < 0 ? '−' : '') + '€' + Math.abs(n).toLocaleString('de-DE', {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = n => n == null ? '—' : Math.round(n) + '%';
+const col = r => r > 1.001 ? 'var(--red)' : r >= .8 ? 'var(--amber)' : 'var(--green)';
+const $ = id => document.getElementById(id);
+$('upd').textContent = 'updated ' + D.generated;
+
+function delta(cur, prev, lowerBetter) {
+  if (prev == null || cur == null) return '';
+  const d = cur - prev; if (Math.abs(d) < .5) return '<span>→ same as last month</span>';
+  const good = lowerBetter ? d < 0 : d > 0;
+  return `<span class="${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${eur(Math.abs(d))} vs last month</span>`;
 }
- 
-// ── Over-limit alert banner
-function renderAlert(budgets) {
-  const overLimit = (budgets || []).filter(b => !b.p && b.l > 1 && b.s > b.l);
-  const banner = document.getElementById('alertBanner');
-  if (overLimit.length === 0) {
-    banner.classList.remove('visible');
-    return;
-  }
-  const names = overLimit.map(b => b.cat).join(', ');
-  banner.textContent = `⚠ ${overLimit.length} ${overLimit.length===1?'category':'categories'} over budget this month: ${names}`;
-  banner.classList.add('visible');
+
+function kpis(m, p) {
+  const t = D.target, sr = m.savings_rate;
+  const srCls = sr == null ? '' : sr >= t ? 'up' : sr >= t * 2/3 ? 'warn' : 'down';
+  const incSub = m.expected_income != null ? `${pct(m.income / m.expected_income * 100)} of expected ${eur(m.expected_income)}` : 'no expected income set';
+  const una = m.unassigned;
+  const cards = [
+    ['Liquid net worth', eur(m.liquid_nw), delta(m.liquid_nw, p && p.liquid_nw), '#1D9E75'],
+    ['Total net worth', eur(m.total_nw), D.gov_pension_note, '#8B83FF'],
+    ['Income', eur(m.income), incSub, '#1D9E75'],
+    ['Expenses', eur(m.expenses), (m.income > 0 ? pct(m.expenses / m.income * 100) + ' of income · ' : '') + delta(m.expenses, p && p.expenses, true), '#D85A30'],
+    ['Saved', eur(m.savings), `<span class="${srCls}">savings rate ${pct(sr)}</span> · target ${t}%`, '#BA7517'],
+    ['Unassigned', eur(una), una == null ? 'set Expected Income in Months' : Math.abs(una) < 1 ? '<span class="up">every euro has a job</span>' : una > 0 ? '<span class="warn">still to assign</span>' : '<span class="down">over-allocated</span>', '#534AB7'],
+  ];
+  $('kpis').innerHTML = cards.map(c => `<div class="kpi" style="border-left-color:${c[3]}"><div class="l">${c[0]}</div><div class="v">${c[1]}</div><div class="s">${c[2]}</div></div>`).join('');
 }
- 
-// ── Budget tab
-function sortB(arr){
-  const over   =arr.filter(b=>!b.p&&b.l>1&&b.s>b.l).sort((a,b)=>(b.s/b.l)-(a.s/a.l));
-  const atlim  =arr.filter(b=>!b.p&&b.l>1&&b.s===b.l);
-  const under  =arr.filter(b=>!b.p&&b.l>1&&b.s>0&&b.s<b.l).sort((a,b)=>(b.s/b.l)-(a.s/a.l));
-  const ph     =arr.filter(b=>b.p&&b.s>0);
-  const nospend=arr.filter(b=>b.s===0);
-  return{over,atlim,under,ph,nospend};
+
+function bars(list, el, kind) {
+  if (!list.length) { el.innerHTML = `<div class="empty">No ${kind === 'goal' ? 'savings goals' : 'budgets'} this month.</div>`; return; }
+  const sorted = [...list].sort((a, b) => (b.l ? b.s / b.l : 9) - (a.l ? a.s / a.l : 9));
+  el.innerHTML = sorted.map((b, i) => {
+    const r = b.l > 0 ? b.s / b.l : (b.s > 0 ? 1 : 0);
+    const c = kind === 'goal' ? (r >= 1 ? 'var(--green)' : 'var(--amber)') : col(r);
+    const left = b.l - b.s;
+    const sub = !b.l ? `${eur(b.s, 2)} with no budget` :
+      kind === 'goal' ? (left > 0 ? `${eur(left, 2)} to go` : 'goal reached') :
+      (left >= 0 ? `${eur(left, 2)} left` : `<span class="down">${eur(-left, 2)} over</span>`);
+    return `<div class="row" tabindex="0" data-k="${kind}" data-i="${list.indexOf(b)}">
+      <div class="rh"><b>${esc(b.cat)}</b><span>${eur(b.s, 2)} / ${eur(b.l)}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.min(r * 100, 100)}%;background:${c}"></div></div>
+      <div class="sub">${sub}</div></div>`;
+  }).join('');
 }
-function spendRow(b,note=''){
-  const r=b.s/b.l,u=Math.min(r*100,100),c=bc(r);
-  const over=b.s>b.l,diff=Math.abs(b.s-b.l);
-  const dl=over?`<span style="color:#D85A30;font-size:11px;">+${fmtD(diff)} over limit</span>`
-               :`<span style="color:#1D9E75;font-size:11px;">${fmtD(diff)} remaining</span>`;
-  const safeCat=b.cat.replace(/'/g,"\'");
-  return`<div class="spend-item" onclick="openTxModal('${safeCat}')">
-    <div class="spend-header"><span class="spend-cat">${b.cat}</span><span style="font-size:11px;font-weight:700;color:${c};">${Math.round(r*100)}% used</span></div>
-    <div class="spend-amounts"><span class="spend-used" style="color:${c};">${fmtD(b.s)}</span><span class="spend-budget">limit ${fmt(b.l)}</span></div>
-    <div class="spend-track"><div class="spend-fill" style="width:${u}%;background:${c};"></div></div>
-    <div style="margin-top:3px;">${dl}${note}</div>
-  </div>`;
+
+function plan(m) {
+  const exp = m.expected_income, rows = [
+    ['Expected income', exp, '#1D9E75'], ['Actual income', m.income, '#3B82C4'],
+    ['Budgeted spending', m.budget_expenses, '#D85A30'], ['Actual spending', m.expenses, '#D85A30'],
+    ['Savings goals', m.budget_savings, '#BA7517'], ['Actually saved', m.savings, '#BA7517'],
+  ];
+  const mx = Math.max(1, ...rows.map(r => r[1] || 0));
+  $('plan').innerHTML = '<div class="plan">' + rows.map(r => `<div class="pl"><span>${r[0]}</span>
+    <div class="track"><div class="fill" style="width:${(r[1] || 0) / mx * 100}%;background:${r[2]}"></div></div><span>${eur(r[1])}</span></div>`).join('') +
+    `</div><div class="note">Allocated ${eur(m.allocated)} of ${eur(exp)} expected · unassigned ${eur(m.unassigned)}</div>`;
 }
-function renderBudget(budgets){
-  const{over,atlim,under,ph,nospend}=sortB(budgets);
-  let h='';
-  if(over.length||ph.length){
-    h+='<div class="section-label" style="color:#D85A30;">⚠ Over limit</div>';
-    over.forEach(b=>{h+=spendRow(b);});
-    ph.forEach(b=>{h+=spendRow(b,'<span class="placeholder-note"> · placeholder limit</span>');});
-  }
-  if(atlim.length){h+='<div class="section-label" style="color:#BA7517;margin-top:10px;">At limit</div>';atlim.forEach(b=>{h+=spendRow(b);});}
-  if(under.length){h+='<div class="section-label" style="color:#8899AA;margin-top:10px;">Within budget</div>';under.forEach(b=>{h+=spendRow(b);});}
-  if(nospend.length){
-    h+='<div class="section-label" style="color:#8899AA;margin-top:10px;">No transactions</div>';
-    nospend.forEach(b=>{h+=`<div class="no-lim-row"><div class="no-lim-cat">${b.cat}</div><div class="no-lim-track"></div><div class="no-lim-amt">lim ${fmt(b.l)}</div></div>`;});
-  }
-  if(!h)h='<div class="no-month-data">No budget data for this month.</div>';
-  document.getElementById('budgetList').innerHTML=h;
+
+function accounts() {
+  const A = D.accounts;
+  const by = {}; for (const a of A) if (a.e != null && a.e > 0) by[a.c] = (by[a.c] || 0) + a.e;
+  const tot = Object.values(by).reduce((s, v) => s + v, 0);
+  const list = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  $('fx').innerHTML = list.length ? list.map(([c, v], i) => `<div class="pl"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${v / tot * 100}%;background:${COLORS[(i + 5) % COLORS.length]}"></div></div><span>${pct(v / tot * 100)}</span></div>`).join('') + '<div class="note">Share of positive balances, in EUR. ' + esc(D.fx_note) + '</div>' : '<div class="empty">No positive balances yet.</div>';
 }
- 
-// ── Distribution tab — now shows % of total expenses AND % of income
-function renderDist(budgets, income){
-  const items=budgets.filter(b=>b.s>0).sort((a,b)=>b.s-a.s);
-  if(!items.length){
-    document.getElementById('distList').innerHTML='<div class="no-month-data">No expenses recorded this month.</div>';
-    if(donut){donut.data.labels=[];donut.data.datasets[0].data=[];donut.update();}
-    return;
-  }
-  const total=items.reduce((s,b)=>s+b.s,0),mx=Math.max(...items.map(b=>b.s),1);
-  let h='<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:6px;font-size:10px;color:#8899AA;padding-right:4px;"><span style="width:34px;text-align:right;">%exp</span><span style="width:38px;text-align:right;">%inc</span><span style="width:56px;text-align:right;">amount</span></div>';
-  items.forEach((b,i)=>{
-    const pExp=Math.round((b.s/total)*100);
-    const pInc=income>0?Math.round((b.s/income)*100):0;
-    const bw=Math.round((b.s/mx)*100);
-    const safeCat=b.cat.replace(/'/g,"\'");
-    h+=`<div class="dist-row" onclick="openTxModal('${safeCat}')">
-      <div class="dist-dot" style="background:${COLORS[i%COLORS.length]};"></div>
-      <div class="dist-cat">${b.cat}</div>
-      <div class="dist-track"><div class="dist-fill" style="width:${bw}%;background:${COLORS[i%COLORS.length]};"></div></div>
-      <div class="dist-pct">${pExp}%</div>
-      <div class="dist-inc">${pInc}%</div>
-      <div class="dist-amt">${fmt(b.s)}</div>
-    </div>`;
-  });
-  document.getElementById('distList').innerHTML=h;
-  if(donut){
-    donut.data.labels=items.map(b=>b.cat);
-    donut.data.datasets[0].data=items.map(b=>b.s);
-    donut.update();
-  }
+
+let donut;
+function render() {
+  const m = M[idx], p = idx > 0 ? M[idx - 1] : null;
+  $('mLabel').textContent = `${m.abbr} ${m.year}`;
+  $('prev').disabled = idx === 0; $('next').disabled = idx === M.length - 1;
+  $('budTitle').textContent = `Budgets — ${m.abbr} ${m.year}`;
+  const bl = m.budgets.filter(b => b.l > 0), nOver = bl.filter(b => b.s > b.l * 1.001).length;
+  const left = bl.reduce((s, b) => s + b.l, 0) - bl.reduce((s, b) => s + b.s, 0);
+  $('budSum').innerHTML = `${m.budgets.length} budgets · ${nOver ? `<span class="down">${nOver} over</span>` : 'none over'} · ${eur(left)} ${left >= 0 ? 'left in total' : 'over in total'}`;
+  kpis(m, p); bars(m.budgets, $('budgets'), 'bud'); bars(m.savings_goals, $('goals'), 'goal'); plan(m);
+  const over = m.budgets.filter(b => b.l > 0 && b.s > b.l);
+  $('alert').classList.toggle('on', over.length > 0);
+  $('alert').textContent = over.length ? `${over.length} budget${over.length > 1 ? 's' : ''} over limit: ${over.map(b => b.cat).join(', ')}` : '';
+  const sp = m.budgets.filter(b => b.s > 0).sort((a, b) => b.s - a.s);
+  donut.data.labels = sp.map(b => b.cat); donut.data.datasets[0].data = sp.map(b => b.s); donut.update();
 }
- 
-// ── Semi-donut gauge
-function updateGauge(sr, savingsEur){
-  const capped=Math.min(sr,60);
-  const arcLen=251.2;
-  const fill=arcLen*(capped/60);
-  const offset=arcLen-fill;
-  const path=document.getElementById('gaugeFill');
-  path.style.strokeDashoffset=offset;
-  path.style.stroke=sr>=30?'#1D9E75':sr>=20?'#BA7517':'#D85A30';
-  document.getElementById('gauge-n').textContent=pct(sr);
-  document.getElementById('gauge-n').style.color=sr>=30?'#1D9E75':sr>=20?'#BA7517':'#D85A30';
-  document.getElementById('gauge-eur').textContent=fmt(savingsEur);
+
+function openTx(kind, i) {
+  const m = M[idx], b = (kind === 'goal' ? m.savings_goals : m.budgets)[i]; if (!b) return;
+  $('mT').textContent = b.cat;
+  $('mS').textContent = `${m.abbr} ${m.year} · ${eur(b.s, 2)} in ${b.tx.length} transaction${b.tx.length === 1 ? '' : 's'}`;
+  $('mL').innerHTML = b.tx.length ? b.tx.map(t => `<div class="tx"><span>${esc(t.n)}</span><span>${esc(t.d.slice(8, 10) + '/' + t.d.slice(5, 7))}</span><b>${eur(t.a, 2)}</b></div>`).join('') : '<div class="empty">No transactions yet.</div>';
+  $('ov').classList.add('open');
 }
- 
-// ── Modal
-function formatTxDate(d){
-  if(!d||d.length<10)return d||'';
-  const[y,mo,day]=d.split('-');return`${day}/${mo}`;
+const closeTx = () => $('ov').classList.remove('open');
+document.addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openTx(r.dataset.k, +r.dataset.i); if (e.target.id === 'ov') closeTx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTx(); const r = e.target.closest && e.target.closest('.row'); if (r && e.key === 'Enter') openTx(r.dataset.k, +r.dataset.i); });
+$('mX').addEventListener('click', closeTx);
+$('prev').addEventListener('click', () => { if (idx > 0) { idx--; render(); } });
+$('next').addEventListener('click', () => { if (idx < M.length - 1) { idx++; render(); } });
+
+const W = M.slice(-12), labels = W.map(m => `${m.abbr} ${m.year}`);
+if (window.Chart) {
+  Chart.defaults.color = '#8899AA'; Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,Inter,sans-serif';
+  const grid = {color: 'rgba(255,255,255,0.05)'}, money = {callback: v => eur(v)};
+  new Chart($('nwChart'), {type: 'line', data: {labels, datasets: [
+    {label: 'Liquid', data: W.map(m => m.liquid_nw), borderColor: '#1D9E75', backgroundColor: 'rgba(29,158,117,.12)', fill: true, tension: .3, pointRadius: 4},
+    {label: 'Total', data: W.map(m => m.total_nw), borderColor: '#8B83FF', tension: .3, pointRadius: 4}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => ' ' + c.dataset.label + ': ' + eur(c.parsed.y)}}}, scales: {x: {grid: {display: false}}, y: {grid, ticks: money}}}});
+  new Chart($('cfChart'), {type: 'bar', data: {labels, datasets: [
+    {label: 'Income', data: W.map(m => m.income), backgroundColor: 'rgba(29,158,117,.85)', borderRadius: 4},
+    {label: 'Expenses', data: W.map(m => m.expenses), backgroundColor: 'rgba(216,90,48,.85)', borderRadius: 4},
+    {label: 'Saved', data: W.map(m => m.savings), backgroundColor: 'rgba(186,117,23,.85)', borderRadius: 4}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {mode: 'index', callbacks: {label: c => ' ' + c.dataset.label + ': ' + eur(c.parsed.y)}}}, scales: {x: {grid: {display: false}}, y: {grid, ticks: money}}}});
+  donut = new Chart($('donut'), {type: 'doughnut', data: {labels: [], datasets: [{data: [], backgroundColor: COLORS, borderWidth: 2, borderColor: '#0f1e2d'}]},
+    options: {responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: {legend: {position: 'right', labels: {boxWidth: 10}}, tooltip: {callbacks: {label: c => ' ' + c.label + ': ' + eur(c.parsed, 2)}}}}});
+} else {
+  donut = {data: {labels: [], datasets: [{}]}, update() {}};
 }
-window.openTxModal=function(catName){
-  const m=MONTHS[currentIdx];
-  const cat=(m.budgets||[]).find(b=>b.cat===catName);
-  if(!cat)return;
-  document.getElementById('txModalTitle').textContent=cat.cat;
-  const count=(cat.tx||[]).length;
-  document.getElementById('txModalSub').textContent=`${m.abbr} ${m.year} · ${fmtD(cat.s)} across ${count} transaction${count===1?'':'s'}`;
-  const listEl=document.getElementById('txModalList');
-  if(!count){listEl.innerHTML='<div class="modal-tx-empty">No individual transactions recorded for this category.</div>';}
-  else{listEl.innerHTML=cat.tx.map(t=>`<div class="modal-tx-row"><span class="modal-tx-name">${t.n}</span><span class="modal-tx-date">${formatTxDate(t.d)}</span><span class="modal-tx-amt">${fmtD(t.a)}</span></div>`).join('');}
-  document.getElementById('txModalOverlay').classList.add('open');
-  document.body.style.overflow='hidden';
-};
-window.closeTxModal=function(){document.getElementById('txModalOverlay').classList.remove('open');document.body.style.overflow='';};
-window.closeTxModalOnOverlay=function(e){if(e.target.id==='txModalOverlay')closeTxModal();};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTxModal();});
- 
-window.switchTab=function(tab){
-  document.getElementById('pane-b').classList.toggle('active',tab==='budget');
-  document.getElementById('pane-d').classList.toggle('active',tab==='dist');
-  document.getElementById('tab-b').classList.toggle('active',tab==='budget');
-  document.getElementById('tab-d').classList.toggle('active',tab==='dist');
-  if(tab==='dist'&&donut)donut.resize();
-};
- 
-// ── Main render function
-function renderMonth(){
-  const m=MONTHS[currentIdx];
-  const prev=currentIdx>0?MONTHS[currentIdx-1]:null;
- 
-  document.getElementById('monthLabel').textContent=`${m.abbr} ${m.year}`;
-  document.getElementById('monthPos').textContent=`${currentIdx+1} / ${MONTHS.length}`;
-  document.getElementById('spendMonthLabel').textContent=`${m.abbr} ${m.year}`;
-  document.getElementById('btnPrev').disabled=currentIdx===0;
-  document.getElementById('btnNext').disabled=currentIdx===MONTHS.length-1;
- 
-  // KPIs
-  document.getElementById('kpi-nw').textContent=fmt(m.profits||0);
-  document.getElementById('kpi-nw-trend').innerHTML=trendHtml(m.profits||0,prev?prev.profits||0:null);
-  document.getElementById('kpi-inc').textContent=fmt(m.income);
-  document.getElementById('kpi-inc-trend').innerHTML=trendHtml(m.income,prev?prev.income:null);
-  document.getElementById('kpi-exp').textContent=fmt(m.total_expenses);
-  document.getElementById('kpi-exp-pct').textContent=m.income>0?pct(m.total_expenses/m.income*100)+' of income':'—';
-  document.getElementById('kpi-exp-trend').innerHTML=trendHtml(m.total_expenses,prev?prev.total_expenses:null,true);
- 
-  const sr=m.savings_rate;
-  document.getElementById('kpi-sr').textContent=pct(sr);
-  document.getElementById('kpi-sr-eur').textContent=fmt(m.savings||0);
-  const srB=document.getElementById('kpi-sr-badge');
-  if(sr>=30){srB.textContent='✓ Target reached';srB.className='kpi-badge badge-ok';}
-  else if(sr>=20){srB.textContent=pct(sr)+' · approaching 30%';srB.className='kpi-badge badge-warn';}
-  else{srB.textContent=pct(sr)+' · below 30% target';srB.className='kpi-badge badge-down';}
- 
-  updateGauge(sr,m.savings||0);
-  renderAlert(m.budgets);
-  renderBudget(m.budgets);
-  renderDist(m.budgets,m.income);
+accounts();
+render();
 }
- 
-window.changeMonth=function(dir){
-  const n=currentIdx+dir;
-  if(n>=0&&n<MONTHS.length){currentIdx=n;renderMonth();}
-};
- 
-// ── Charts (created before renderMonth to avoid ReferenceError on donut)
-Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,Inter,sans-serif';
-Chart.defaults.color='#8899AA';
- 
-new Chart(document.getElementById('nwChart'),{type:'line',data:{labels:["Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"],datasets:[{label:'Net Worth',data:[3263.31, 5418.57, 7246.75, 8446.85, 7969.59, 10205.83],borderColor:'#534AB7',backgroundColor:'rgba(83,74,183,0.12)',borderWidth:2,pointRadius:5,pointBackgroundColor:'#534AB7',fill:true,tension:0.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmt(ctx.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{font:{size:11},callback:v=>'€'+(v/1000).toFixed(0)+'k'}}}}});
- 
-new Chart(document.getElementById('sumChart'),{type:'bar',data:{labels:["Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"],datasets:[{label:'Income',data:[3679.38, 5398.5, 4153.66, 3660.13, 3856.21, 3679.38],backgroundColor:'rgba(29,158,117,0.8)',borderRadius:4,stack:'a'},{label:'Expenses',data:[4527.52, 3243.24, 2325.48, 2460.03, 4333.47, 1443.13],backgroundColor:'rgba(216,90,48,0.8)',borderRadius:4,stack:'b'},{label:'Savings',data:[1200.0, 317.81, 857.58, 200.0, 300.0, 300.0],backgroundColor:'rgba(186,117,23,0.8)',borderRadius:4,stack:'b'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',callbacks:{label:ctx=>' '+ctx.dataset.label+': '+fmt(ctx.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{font:{size:10},callback:v=>'€'+v}}}}});
- 
-new Chart(document.getElementById('incExpChart'),{type:'bar',data:{labels:["Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"],datasets:[{label:'Margin',data:[-848.14, 2155.26, 1828.18, 1200.1, -477.26, 2236.25],backgroundColor:["rgba(216,90,48,0.85)", "rgba(29,158,117,0.85)", "rgba(29,158,117,0.85)", "rgba(29,158,117,0.85)", "rgba(216,90,48,0.85)", "rgba(29,158,117,0.85)"],borderColor:["#D85A30", "#1D9E75", "#1D9E75", "#1D9E75", "#D85A30", "#1D9E75"],borderWidth:1.5,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const v=ctx.parsed.y;return(v>=0?' Surplus: ':' Deficit: ')+fmt(Math.abs(v));}}}},scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{font:{size:11},callback:v=>'€'+(v/1000).toFixed(1)+'k'},afterDataLimits(scale){const abs=Math.max(Math.abs(scale.min),Math.abs(scale.max));scale.min=-abs*1.3;scale.max=abs*1.3;}}}}});
- 
-let donut=new Chart(document.getElementById('donut'),{type:'doughnut',data:{labels:[],datasets:[{data:[],backgroundColor:COLORS,borderWidth:2,borderColor:'#0f1e2d'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.label+': '+fmt(ctx.parsed)}}}}});
- 
-renderMonth();
 </script>
 </body>
 </html>
